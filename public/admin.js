@@ -21,6 +21,9 @@
   const badgeScreensCount = document.getElementById('badgeScreensCount');
 
   const npThumb = document.getElementById('npThumb');
+  const npMiniClock = document.getElementById('npMiniClock');
+  const npMiniTicker = document.getElementById('npMiniTicker');
+  const npMiniTickerText = document.getElementById('npMiniTickerText');
   const npBadge = document.getElementById('npBadge');
   const npScopeTag = document.getElementById('npScopeTag');
   const npSlidePos = document.getElementById('npSlidePos');
@@ -33,6 +36,29 @@
   const btnNext = document.getElementById('btnNext');
   const btnResync = document.getElementById('btnResync');
 
+  // KPI Overview Cards
+  const kpiCardScreens = document.getElementById('kpiCardScreens');
+  const kpiCardBranches = document.getElementById('kpiCardBranches');
+  const kpiOnlineVal = document.getElementById('kpiOnlineVal');
+  const kpiOnlineSub = document.getElementById('kpiOnlineSub');
+  const kpiBranchVal = document.getElementById('kpiBranchVal');
+  const kpiBranchSub = document.getElementById('kpiBranchSub');
+  const kpiQueueVal = document.getElementById('kpiQueueVal');
+  const kpiQueueSub = document.getElementById('kpiQueueSub');
+  const kpiBroadcastVal = document.getElementById('kpiBroadcastVal');
+  const kpiBroadcastSub = document.getElementById('kpiBroadcastSub');
+
+  // Quick Broadcast Bar (Audio + Clock + Ticker)
+  const btnQuickAudio = document.getElementById('btnQuickAudio');
+  const quickAudioIcon = document.getElementById('quickAudioIcon');
+  const quickAudioLabel = document.getElementById('quickAudioLabel');
+  const btnQuickClock = document.getElementById('btnQuickClock');
+  const quickClockLabel = document.getElementById('quickClockLabel');
+  const quickTickerForm = document.getElementById('quickTickerForm');
+  const quickTickerEnabled = document.getElementById('quickTickerEnabled');
+  const quickTickerText = document.getElementById('quickTickerText');
+  const btnSaveQuickTicker = document.getElementById('btnSaveQuickTicker');
+
   const playlistDropArea = document.getElementById('playlistDropArea');
   const playlistHeading = document.getElementById('playlistHeading');
   const playlistSubtitle = document.getElementById('playlistSubtitle');
@@ -41,6 +67,7 @@
   const btnDeleteThisBranch = document.getElementById('btnDeleteThisBranch');
   const quickFileInput = document.getElementById('quickFileInput');
   const btnAddMedia = document.getElementById('btnAddMedia');
+  const btnAddMediaLabel = document.getElementById('btnAddMediaLabel');
   const btnOpenSpecial = document.getElementById('btnOpenSpecial');
   const uploadBanner = document.getElementById('uploadBanner');
   const uploadBannerText = document.getElementById('uploadBannerText');
@@ -207,10 +234,34 @@
     return qs ? `${base}?${qs}` : base;
   }
 
-  function deviceEmoji(deviceType) {
-    if (deviceType === 'iPad' || deviceType === 'iPhone') return '📱';
-    if (deviceType === 'Android') return '📺';
-    return '💻';
+  // --- Crisp Inline SVG Icons ---
+  const ICONS = {
+    globe: '<svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>',
+    store: '<svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l1.5-5h15L21 9"/><path d="M3 9a2 2 0 0 0 4 0 2 2 0 0 0 4 0 2 2 0 0 0 4 0 2 2 0 0 0 4 0"/><path d="M5 11v9h14v-9"/></svg>',
+    x: '<svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
+    play: '<svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4" fill="currentColor" stroke="none"/></svg>',
+    pause: '<svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="4" height="16" fill="currentColor" stroke="none"/><rect x="14" y="4" width="4" height="16" fill="currentColor" stroke="none"/></svg>',
+    left: '<svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>',
+    right: '<svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>',
+    edit: '<svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>',
+    trash: '<svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>',
+    clock: '<svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
+    refresh: '<svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>',
+    tv: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>',
+    tvLg: '<svg class="ic-lg" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>',
+    tablet: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>',
+    laptop: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><line x1="2" y1="20" x2="22" y2="20"/></svg>',
+    uploadLg: '<svg class="ic-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>',
+    megaphone: '<svg class="ic-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>',
+    megaphoneSm: '<svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>',
+    volOn: '<svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>',
+    volOff: '<svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>'
+  };
+
+  function deviceIconSvg(deviceType) {
+    if (deviceType === 'iPad' || deviceType === 'iPhone') return ICONS.tablet;
+    if (deviceType === 'Android') return ICONS.tv;
+    return ICONS.laptop;
   }
 
   function formatAgo(ts) {
@@ -285,9 +336,10 @@
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = `branch-pill is-global${isActive ? ' active' : ''}`;
+        btn.innerHTML = ICONS.globe;
 
         const label = document.createElement('span');
-        label.textContent = '🌐 โฆษณาหลัก (ทุกสาขา)';
+        label.textContent = 'โฆษณาหลัก (ทุกสาขา)';
         btn.appendChild(label);
 
         const cnt = document.createElement('span');
@@ -309,9 +361,10 @@
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'branch-pill';
+        btn.innerHTML = ICONS.store;
 
         const label = document.createElement('span');
-        label.textContent = `🏪 ${g.name}`;
+        label.textContent = g.name;
         btn.appendChild(label);
 
         const cnt = document.createElement('span');
@@ -328,7 +381,7 @@
         const delBtn = document.createElement('button');
         delBtn.type = 'button';
         delBtn.className = 'pill-del-btn';
-        delBtn.textContent = '✕';
+        delBtn.innerHTML = ICONS.x;
         delBtn.title = `ลบสาขา "${g.name}"`;
         delBtn.setAttribute('aria-label', `ลบสาขา ${g.name}`);
         delBtn.addEventListener('click', (e) => {
@@ -383,7 +436,10 @@
 
       const nameEl = document.createElement('div');
       nameEl.className = 'branch-manage-name';
-      nameEl.textContent = isGlobal ? '🌐 โฆษณาหลัก (ออกทุกสาขา)' : `🏪 ${g.name}`;
+      nameEl.innerHTML = isGlobal ? ICONS.globe : ICONS.store;
+      const nameTxt = document.createElement('span');
+      nameTxt.textContent = isGlobal ? 'โฆษณาหลัก (ออกทุกสาขา)' : g.name;
+      nameEl.appendChild(nameTxt);
 
       const metaEl = document.createElement('div');
       metaEl.className = 'branch-manage-meta';
@@ -422,14 +478,14 @@
         const btnRename = document.createElement('button');
         btnRename.type = 'button';
         btnRename.className = 'btn btn-outline btn-sm';
-        btnRename.textContent = '✏️ แก้ชื่อ';
+        btnRename.innerHTML = `${ICONS.edit}<span>แก้ชื่อ</span>`;
         btnRename.addEventListener('click', () => openRenameBranchModal(g));
         actions.appendChild(btnRename);
 
         const btnDel = document.createElement('button');
         btnDel.type = 'button';
         btnDel.className = 'btn btn-danger-soft btn-sm';
-        btnDel.textContent = '🗑 ลบ';
+        btnDel.innerHTML = `${ICONS.trash}<span>ลบ</span>`;
         btnDel.addEventListener('click', () => openDeleteBranchModal(g));
         actions.appendChild(btnDel);
       }
@@ -470,12 +526,16 @@
 
     if (g.mode === 'paused') {
       npBadge.className = 'status-badge paused';
-      npBadge.textContent = '⏸ หยุดชั่วคราว';
-      btnPlayPause.textContent = '▶ เล่นต่อ';
+      npBadge.textContent = 'หยุดชั่วคราว';
+      btnPlayPause.innerHTML = `${ICONS.play}<span>เล่นต่อ</span>`;
     } else {
       npBadge.className = 'status-badge live';
-      npBadge.textContent = g.id === 'default' ? '● กำลังฉายทุกสาขา' : `● กำลังฉาย (${g.name})`;
-      btnPlayPause.textContent = '⏸ หยุด';
+      npBadge.innerHTML = '';
+      const ldot = document.createElement('span');
+      ldot.className = 'live-dot';
+      npBadge.appendChild(ldot);
+      npBadge.appendChild(document.createTextNode(g.id === 'default' ? 'กำลังฉายทุกสาขา' : `กำลังฉาย (${g.name})`));
+      btnPlayPause.innerHTML = `${ICONS.pause}<span>หยุด</span>`;
     }
 
     if (effective.length === 0) {
@@ -487,7 +547,7 @@
       if (lastPreviewKey !== 'empty') {
         lastPreviewKey = 'empty';
         npThumb.className = 'live-preview';
-        npThumb.innerHTML = '<span class="live-empty-icon">📺</span>';
+        npThumb.innerHTML = ICONS.tvLg;
       }
       return;
     }
@@ -501,10 +561,10 @@
       npScopeTag.classList.remove('hidden');
       if (active._scope === 'global') {
         npScopeTag.className = 'scope-tag';
-        npScopeTag.textContent = '🌐 โฆษณาหลัก';
+        npScopeTag.textContent = 'โฆษณาหลัก';
       } else {
         npScopeTag.className = 'scope-tag branch';
-        npScopeTag.textContent = `🏪 ${g.name}`;
+        npScopeTag.textContent = g.name;
       }
     } else {
       npScopeTag.classList.add('hidden');
@@ -527,15 +587,9 @@
         npThumb.appendChild(vid);
       } else if (active.type === 'announcement') {
         npThumb.classList.add(`theme-${active.bgTheme || 'ocean'}`);
-        const span = document.createElement('span');
-        span.textContent = '📢';
-        span.style.fontSize = '1.8rem';
-        npThumb.appendChild(span);
+        npThumb.innerHTML = ICONS.megaphone;
       } else {
-        const span = document.createElement('span');
-        span.textContent = '🌐';
-        span.style.fontSize = '1.8rem';
-        npThumb.appendChild(span);
+        npThumb.innerHTML = ICONS.globe;
       }
     }
   }
@@ -555,9 +609,48 @@
         : (Date.now() + serverClockOffset - (g.itemStartedAt || Date.now())) / 1000;
     elapsedSec = Math.max(0, Math.min(totalSec, elapsedSec));
     npProgressBar.style.width = `${Math.min(100, (elapsedSec / totalSec) * 100).toFixed(1)}%`;
-    npTimeText.textContent = `${Math.floor(elapsedSec)} / ${totalSec} วิ`;
+    npTimeText.textContent = `${formatClockSec(elapsedSec)} / ${formatClockSec(totalSec)}`;
   }
   setInterval(tickProgressBar, 250);
+
+  function formatClockSec(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    if (s < 60) return `${s} วิ`;
+    const m = Math.floor(s / 60);
+    const rem = s % 60;
+    return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+  }
+
+  function formatDurationThai(sec) {
+    const s = Math.max(0, Math.round(sec));
+    if (s < 60) return `${s} วิ`;
+    const m = Math.floor(s / 60);
+    const rem = s % 60;
+    return rem > 0 ? `${m} นาที ${rem} วิ` : `${m} นาที`;
+  }
+
+  function formatBytes(bytes) {
+    if (!Number.isFinite(bytes) || bytes <= 0) return '';
+    if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  }
+
+  function itemTypeLabel(type) {
+    if (type === 'video') return 'วิดีโอ';
+    if (type === 'image') return 'รูปภาพ';
+    if (type === 'webpage') return 'หน้าเว็บ';
+    return 'ป้ายประกาศ';
+  }
+
+  function updateMiniTvClock() {
+    if (!npMiniClock) return;
+    const d = new Date(Date.now() + serverClockOffset);
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mm = String(d.getMinutes()).padStart(2, '0');
+    npMiniClock.textContent = `${hh}:${mm}`;
+  }
+  updateMiniTvClock();
+  setInterval(updateMiniTvClock, 5000);
 
   // --- Render Playlist & Inherited Global Box ---
   function renderPlaylist() {
@@ -570,16 +663,16 @@
     badgeAdsCount.textContent = String(effective.length);
 
     if (isGlobal) {
-      playlistHeading.textContent = '🌐 โฆษณาหลัก (ออกทุกสาขาอัตโนมัติ)';
+      playlistHeading.textContent = 'โฆษณาหลัก (ออกทุกสาขาอัตโนมัติ)';
       playlistSubtitle.textContent = 'อัปโหลดรูป/วิดีโอที่นี่เพื่อแสดงออกทุกสาขาพร้อมกัน — กด "ฉายตอนนี้" เพื่อสลับทุกสาขาทันที';
-      btnAddMedia.textContent = '＋ เพิ่มโฆษณาหลัก';
+      if (btnAddMediaLabel) btnAddMediaLabel.textContent = 'เพิ่มโฆษณาหลัก';
       branchHeaderTools.classList.add('hidden');
       branchHybridBar.classList.add('hidden');
       inheritedGlobalCard.classList.add('hidden');
     } else {
-      playlistHeading.textContent = `🏪 โฆษณาเฉพาะ "${g.name}"`;
+      playlistHeading.textContent = `โฆษณาเฉพาะ "${g.name}"`;
       playlistSubtitle.textContent = `รูปภาพและวิดีโอในส่วนนี้จะแสดงเฉพาะหน้าจอของ "${g.name}" เท่านั้น`;
-      btnAddMedia.textContent = '＋ เพิ่มสื่อให้สาขานี้';
+      if (btnAddMediaLabel) btnAddMediaLabel.textContent = 'เพิ่มสื่อให้สาขานี้';
       branchHeaderTools.classList.remove('hidden');
       renderHybridBar(g);
       renderInheritedGlobalSection(g);
@@ -591,8 +684,8 @@
       const empty = document.createElement('div');
       empty.className = 'empty-drop';
       empty.innerHTML = isGlobal
-        ? '<div class="icon">🌐</div><h3>ยังไม่มีโฆษณาหลัก</h3><p class="muted small">แตะที่นี่เพื่อเลือกรูปภาพหรือวิดีโอที่ต้องการให้ออกทุกสาขา</p>'
-        : `<div class="icon">🏪</div><h3>ยังไม่มีโฆษณาเฉพาะของ "${g.name}"</h3><p class="muted small">แตะที่นี่เพื่อเพิ่มรูป/วิดีโอเฉพาะสาขานี้ (ตอนนี้สาขานี้ยังฉายโฆษณาหลักตามปกติ)</p>`;
+        ? `<div class="empty-icon-wrap">${ICONS.uploadLg}</div><h3>ยังไม่มีโฆษณาหลัก</h3><p class="muted small">คลิกที่นี่ หรือลากไฟล์รูปภาพ/วิดีโอมาวางเพื่อให้ออกทุกสาขา</p>`
+        : `<div class="empty-icon-wrap">${ICONS.uploadLg}</div><h3>ยังไม่มีโฆษณาเฉพาะของ "${g.name}"</h3><p class="muted small">คลิกที่นี่ หรือลากไฟล์มาวางเพื่อเพิ่มสื่อเฉพาะสาขานี้</p>`;
       empty.addEventListener('click', () => quickFileInput.click());
       playlistGrid.appendChild(empty);
       return;
@@ -655,8 +748,8 @@
       const durBtn = document.createElement('button');
       durBtn.type = 'button';
       durBtn.className = 'chip chip-btn';
-      durBtn.textContent = `⏱ ${item.durationSec || 10} วิ`;
-      durBtn.title = 'แตะเพื่อแก้เวลาฉาย';
+      durBtn.innerHTML = `${ICONS.clock}<span>${item.durationSec || 10} วิ</span>`;
+      durBtn.title = 'คลิกเพื่อแก้เวลาฉาย';
       durBtn.addEventListener('click', () => openEditItem(item));
       tr.appendChild(durBtn);
       thumb.appendChild(tr);
@@ -666,10 +759,22 @@
       const body = document.createElement('div');
       body.className = 'media-body';
 
+      const titleGroup = document.createElement('div');
+      titleGroup.className = 'media-title-group';
       const title = document.createElement('div');
       title.className = 'media-title';
       title.textContent = item.title || '(ไม่มีชื่อ)';
-      body.appendChild(title);
+      title.title = item.title || '';
+      titleGroup.appendChild(title);
+
+      const metaLine = document.createElement('div');
+      metaLine.className = 'media-meta-line';
+      const metaParts = [itemTypeLabel(item.type), formatDurationThai(item.durationSec || 10)];
+      const sz = formatBytes(item.sizeBytes);
+      if (sz) metaParts.push(sz);
+      metaLine.textContent = metaParts.join(' • ');
+      titleGroup.appendChild(metaLine);
+      body.appendChild(titleGroup);
 
       const actions = document.createElement('div');
       actions.className = 'media-actions';
@@ -677,11 +782,11 @@
       const btnPlay = document.createElement('button');
       btnPlay.type = 'button';
       btnPlay.className = `btn btn-sm btn-play-now ${isActive ? 'btn-primary-soft' : 'btn-primary'}`;
-      btnPlay.textContent = isActive
-        ? 'กำลังฉายอยู่'
-        : isGlobal
-          ? '▶ ฉายทุกสาขาตอนนี้'
-          : '▶ ฉายสาขานี้ตอนนี้';
+      if (isActive) {
+        btnPlay.textContent = 'กำลังฉายอยู่';
+      } else {
+        btnPlay.innerHTML = `${ICONS.play}<span>${isGlobal ? 'ฉายทุกสาขาตอนนี้' : 'ฉายสาขานี้ตอนนี้'}</span>`;
+      }
       btnPlay.disabled = item.enabled === false;
       btnPlay.addEventListener('click', async () => {
         try {
@@ -703,7 +808,7 @@
       const btnLeft = document.createElement('button');
       btnLeft.type = 'button';
       btnLeft.className = 'icon-btn icon-btn-sm';
-      btnLeft.textContent = '◀';
+      btnLeft.innerHTML = ICONS.left;
       btnLeft.title = 'เลื่อนก่อนหน้า';
       btnLeft.disabled = index === 0;
       btnLeft.addEventListener('click', () => moveItem(g, index, index - 1));
@@ -712,7 +817,7 @@
       const btnRight = document.createElement('button');
       btnRight.type = 'button';
       btnRight.className = 'icon-btn icon-btn-sm';
-      btnRight.textContent = '▶';
+      btnRight.innerHTML = ICONS.right;
       btnRight.title = 'เลื่อนถัดไป';
       btnRight.disabled = index === items.length - 1;
       btnRight.addEventListener('click', () => moveItem(g, index, index + 1));
@@ -721,22 +826,22 @@
       const btnEdit = document.createElement('button');
       btnEdit.type = 'button';
       btnEdit.className = 'icon-btn icon-btn-sm';
-      btnEdit.textContent = '✏️';
+      btnEdit.innerHTML = ICONS.edit;
       btnEdit.title = 'แก้ไข';
       btnEdit.addEventListener('click', () => openEditItem(item));
       actions.appendChild(btnEdit);
 
       const btnDel = document.createElement('button');
       btnDel.type = 'button';
-      btnDel.className = 'icon-btn icon-btn-sm';
-      btnDel.textContent = '🗑';
+      btnDel.className = 'icon-btn icon-btn-sm icon-btn-danger';
+      btnDel.innerHTML = ICONS.trash;
       btnDel.title = 'ลบ';
       btnDel.addEventListener('click', () => {
         openConfirmModal({
-          modalTitle: '🗑 ยืนยันการลบสื่อโฆษณา',
+          modalTitle: 'ยืนยันการลบสื่อโฆษณา',
           title: `ลบ "${item.title}" ออกจากคิวโฆษณาใช่หรือไม่?`,
           desc: 'รายการนี้จะถูกลบออกจากคิวและหน้าจอที่กำลังฉายจะอัปเดตทันที',
-          confirmText: '🗑 ยืนยันลบ',
+          confirmText: 'ยืนยันลบ',
           danger: true,
           onConfirm: async () => {
             await api(`/api/admin/groups/${encodeURIComponent(g.id)}/items/${encodeURIComponent(item.id)}`, {
@@ -775,7 +880,7 @@
     const globalGroup = groups.find((x) => x.id === 'default');
     const globalEnabled = globalGroup ? (globalGroup.items || []).filter((it) => it.enabled !== false) : [];
 
-    inheritHeading.textContent = `🌐 โฆษณาหลักที่ฉายร่วมในสาขานี้ (${globalEnabled.length} รายการ)`;
+    inheritHeading.textContent = `โฆษณาหลักที่ฉายร่วมในสาขานี้ (${globalEnabled.length} รายการ)`;
     inheritedList.innerHTML = '';
 
     if (globalEnabled.length === 0) {
@@ -805,9 +910,9 @@
         th.appendChild(vid);
       } else if (item.type === 'announcement') {
         th.classList.add(`theme-${item.bgTheme || 'ocean'}`);
-        th.textContent = '📢';
+        th.innerHTML = ICONS.megaphoneSm;
       } else {
-        th.textContent = '🌐';
+        th.innerHTML = ICONS.globe;
       }
       mini.appendChild(th);
 
@@ -899,7 +1004,7 @@
       const empty = document.createElement('div');
       empty.className = 'empty-drop';
       empty.innerHTML =
-        '<div class="icon">📺</div><h3>ยังไม่มีหน้าจอเชื่อมต่อ</h3><p class="muted small">กดปุ่ม "🔗 ดูลิงก์เชื่อมจอ" แล้วนำลิงก์ของแต่ละสาขาไปเปิดบนทีวีหรือ iPad ได้เลยครับ</p>';
+        `<div class="empty-icon-wrap">${ICONS.tvLg}</div><h3>ยังไม่มีหน้าจอเชื่อมต่อ</h3><p class="muted small">กดปุ่ม "ดูลิงก์เชื่อมจอ" แล้วนำลิงก์ของแต่ละสาขาไปเปิดบนทีวีหรือ iPad ได้เลยครับ</p>`;
       empty.addEventListener('click', () => openModal('shareModal'));
       screensList.appendChild(empty);
       return;
@@ -907,14 +1012,14 @@
 
     for (const scr of screens) {
       const row = document.createElement('div');
-      row.className = 'screen-card';
+      row.className = `screen-card${scr.online ? '' : ' is-offline'}`;
 
       const info = document.createElement('div');
       info.className = 'screen-info';
 
       const icon = document.createElement('div');
       icon.className = 'screen-icon';
-      icon.textContent = deviceEmoji(scr.deviceType);
+      icon.innerHTML = deviceIconSvg(scr.deviceType);
       info.appendChild(icon);
 
       const textWrap = document.createElement('div');
@@ -926,10 +1031,22 @@
       const nameSpan = document.createElement('span');
       nameSpan.textContent = scr.name || 'หน้าจอโฆษณา';
       nameRow.appendChild(nameSpan);
+      const statePill = document.createElement('span');
+      statePill.className = `screen-state-pill ${scr.online ? 'online' : 'offline'}`;
+      statePill.textContent = scr.online ? 'ออนไลน์' : 'ออฟไลน์';
+      nameRow.appendChild(statePill);
 
       const meta = document.createElement('div');
       meta.className = 'screen-meta';
-      meta.textContent = `${scr.online ? 'กำลังออนไลน์' : formatAgo(scr.lastSeenAt)} • ${scr.deviceType}`;
+      const metaStatus = document.createElement('span');
+      metaStatus.textContent = `${scr.online ? 'กำลังออนไลน์' : formatAgo(scr.lastSeenAt)} • ${scr.deviceType}`;
+      meta.appendChild(metaStatus);
+      if (scr.resolution && scr.resolution !== '-') {
+        const resTag = document.createElement('span');
+        resTag.className = 'res-tag';
+        resTag.textContent = scr.resolution;
+        meta.appendChild(resTag);
+      }
 
       textWrap.appendChild(nameRow);
       textWrap.appendChild(meta);
@@ -945,7 +1062,7 @@
       for (const g of groups) {
         const opt = document.createElement('option');
         opt.value = g.id;
-        opt.textContent = g.id === 'default' ? '🌐 โฆษณาหลักอย่างเดียว' : `🏪 ${g.name}`;
+        opt.textContent = g.id === 'default' ? 'โฆษณาหลักอย่างเดียว' : `สาขา: ${g.name}`;
         sel.appendChild(opt);
       }
       sel.value = scr.groupId;
@@ -966,10 +1083,10 @@
       const btnRen = document.createElement('button');
       btnRen.type = 'button';
       btnRen.className = 'btn btn-outline btn-sm';
-      btnRen.textContent = 'เปลี่ยนชื่อ';
+      btnRen.innerHTML = `${ICONS.edit}<span>เปลี่ยนชื่อ</span>`;
       btnRen.addEventListener('click', () => {
         openRenameModal({
-          modalTitle: '✏️ ตั้งชื่อหน้าจอ',
+          modalTitle: 'ตั้งชื่อหน้าจอ',
           label: 'ชื่อหน้าจอ (เช่น TV สาขาสยาม, จอหน้าร้าน)',
           initialValue: scr.name || '',
           placeholder: 'กรอกชื่อหน้าจอ',
@@ -987,7 +1104,7 @@
       const btnRef = document.createElement('button');
       btnRef.type = 'button';
       btnRef.className = 'btn btn-outline btn-sm';
-      btnRef.textContent = '↻ รีเฟรช';
+      btnRef.innerHTML = `${ICONS.refresh}<span>รีเฟรช</span>`;
       btnRef.disabled = !scr.online;
       btnRef.addEventListener('click', async () => {
         try {
@@ -1005,10 +1122,10 @@
       btnDel.textContent = 'ลบ';
       btnDel.addEventListener('click', () => {
         openConfirmModal({
-          modalTitle: '🗑 ลบหน้าจอออกจากรายการ',
+          modalTitle: 'ลบหน้าจอออกจากรายการ',
           title: `ลบ "${scr.name}" ออกจากรายการใช่หรือไม่?`,
           desc: 'หากหน้าจอนี้ยังเปิดอยู่ ระบบจะเชื่อมต่อใหม่ให้อัตโนมัติเมื่อหน้าจอรีเฟรช',
-          confirmText: '🗑 ยืนยันลบหน้าจอ',
+          confirmText: 'ยืนยันลบหน้าจอ',
           danger: true,
           onConfirm: async () => {
             await api(`/api/admin/screens/${encodeURIComponent(scr.screenId)}`, { method: 'DELETE' });
@@ -1023,13 +1140,121 @@
     }
   }
 
+  function getEffectiveTicker(g) {
+    if (!g) return { enabled: false, text: '' };
+    if (g.tickerEnabled && g.tickerText && g.tickerText.trim()) {
+      return { enabled: true, text: g.tickerText.trim() };
+    }
+    const globalGroup = groups.find((x) => x.id === 'default');
+    if (
+      g.id !== 'default' &&
+      g.includeGlobal !== false &&
+      globalGroup &&
+      globalGroup.tickerEnabled &&
+      globalGroup.tickerText &&
+      globalGroup.tickerText.trim()
+    ) {
+      return { enabled: true, text: globalGroup.tickerText.trim() };
+    }
+    return { enabled: false, text: '' };
+  }
+
+  function renderKpiStrip() {
+    const onlineTotal = screens.filter((s) => s.online).length;
+    if (kpiOnlineVal) kpiOnlineVal.textContent = `${onlineTotal} / ${screens.length} จอ`;
+    if (kpiOnlineSub) {
+      kpiOnlineSub.textContent = onlineTotal > 0 ? 'เชื่อมต่อออนไลน์ปกติ • คลิกจัดการ' : 'ยังไม่มีหน้าจอเชื่อมต่อ';
+    }
+
+    const branchCount = Math.max(0, groups.length - 1);
+    if (kpiBranchVal) kpiBranchVal.textContent = `${groups.length} กลุ่ม`;
+    if (kpiBranchSub) {
+      kpiBranchSub.textContent = branchCount > 0 ? `โฆษณาหลัก + ${branchCount} สาขา` : 'โฆษณาหลัก • คลิกเพิ่มสาขา';
+    }
+
+    const g = getCurrentGroup();
+    const effective = getEffectiveItems(g);
+    const totalSec = effective.reduce((sum, it) => sum + Math.max(2, Number(it.durationSec) || 10), 0);
+    if (kpiQueueVal) kpiQueueVal.textContent = `${effective.length} รายการ`;
+    if (kpiQueueSub) {
+      kpiQueueSub.textContent = effective.length > 0 ? `รอบการฉาย ${formatDurationThai(totalSec)}` : 'ยังไม่มีสื่อในคิวนี้';
+    }
+
+    if (g) {
+      const soundOn = g.muted === false;
+      const effTicker = getEffectiveTicker(g);
+      if (kpiBroadcastVal) kpiBroadcastVal.textContent = g.mode === 'paused' ? 'หยุดชั่วคราว' : 'กำลังฉายสด';
+      if (kpiBroadcastSub) {
+        kpiBroadcastSub.textContent = `เสียง${soundOn ? 'เปิด' : 'ปิด'} • ตัววิ่ง${effTicker.enabled ? 'เปิด' : 'ปิด'}${g.showClock ? ' • นาฬิกา' : ''}`;
+      }
+    }
+  }
+
+  function renderMiniTvOverlay() {
+    const g = getCurrentGroup();
+    if (!g) return;
+    if (npMiniClock) {
+      npMiniClock.classList.toggle('hidden', !g.showClock);
+      if (g.showClock) updateMiniTvClock();
+    }
+    if (npMiniTicker && npMiniTickerText) {
+      const effTicker = getEffectiveTicker(g);
+      npMiniTicker.classList.toggle('hidden', !effTicker.enabled);
+      if (effTicker.enabled) {
+        npMiniTickerText.textContent = effTicker.text;
+      }
+    }
+  }
+
+  function renderQuickControls(forceSyncInput = false) {
+    const g = getCurrentGroup();
+    if (!g) return;
+
+    const soundOn = g.muted === false;
+    if (btnQuickAudio && quickAudioIcon && quickAudioLabel) {
+      btnQuickAudio.classList.toggle('is-on', soundOn);
+      quickAudioIcon.innerHTML = soundOn ? ICONS.volOn : ICONS.volOff;
+      quickAudioLabel.textContent = soundOn ? 'เสียงวิดีโอ: เปิด' : 'เสียงวิดีโอ: ปิด';
+    }
+
+    if (btnQuickClock && quickClockLabel) {
+      const clockOn = Boolean(g.showClock);
+      btnQuickClock.classList.toggle('is-gold-on', clockOn);
+      quickClockLabel.textContent = clockOn ? 'นาฬิกา: เปิด' : 'นาฬิกา: ปิด';
+    }
+
+    if (quickTickerEnabled && quickTickerText) {
+      const isEditing = document.activeElement === quickTickerText;
+      if (forceSyncInput || !isEditing) {
+        quickTickerEnabled.checked = Boolean(g.tickerEnabled);
+        quickTickerText.value = g.tickerText || '';
+      }
+
+      const globalGroup = groups.find((x) => x.id === 'default');
+      if (
+        g.id !== 'default' &&
+        g.includeGlobal !== false &&
+        !g.tickerEnabled &&
+        globalGroup &&
+        globalGroup.tickerEnabled &&
+        globalGroup.tickerText
+      ) {
+        quickTickerText.placeholder = `ใช้ตัววิ่งหลัก: "${globalGroup.tickerText}" (พิมพ์เพื่อแก้เฉพาะสาขานี้)`;
+      } else {
+        quickTickerText.placeholder = 'พิมพ์ข้อความตัววิ่งด้านล่างจอ แล้วกดบันทึก...';
+      }
+    }
+
+    renderMiniTvOverlay();
+  }
+
   function populateSettingsForms() {
     const g = getCurrentGroup();
     if (g) {
       displaySettingsTitle.textContent =
         g.id === 'default'
-          ? '📢 ข้อความตัววิ่ง & รูปแบบการแสดงผล (โฆษณาหลัก — ใช้กับทุกสาขา)'
-          : `📢 ข้อความตัววิ่ง & รูปแบบการแสดงผล (เฉพาะ ${g.name})`;
+          ? 'ข้อความตัววิ่ง & รูปแบบการแสดงผล (โฆษณาหลัก — ใช้กับทุกสาขา)'
+          : `ข้อความตัววิ่ง & รูปแบบการแสดงผล (เฉพาะ ${g.name})`;
       cfgTickerEnabled.checked = Boolean(g.tickerEnabled);
       cfgTickerText.value = g.tickerText || '';
       cfgTickerSpeed.value = String(g.tickerSpeedSec || 22);
@@ -1039,14 +1264,16 @@
       cfgShowClock.checked = Boolean(g.showClock);
       cfgMuted.checked = g.muted !== false;
     }
-    siteTitleEl.textContent = settings.siteTitle || 'จัดการหน้าจอโฆษณา';
+    siteTitleEl.textContent = settings.siteTitle || 'ระบบจัดการหน้าจอโฆษณา';
     sysSiteTitle.value = settings.siteTitle || '';
     sysScreenKey.value = settings.screenAccessKey || '';
   }
 
   function renderAll(updateForms = false) {
+    renderKpiStrip();
     renderBranchBar();
     renderNowPlaying();
+    renderQuickControls(updateForms);
     renderPlaylist();
     renderScreens();
     if (updateForms) populateSettingsForms();
@@ -1350,12 +1577,134 @@
     await sendControl('resync');
     toast(g && g.id === 'default' ? 'ซิงค์ทุกสาขาพร้อมกันแล้ว' : 'ซิงค์เวลาทุกจอในสาขานี้แล้ว');
   });
+
+  // --- Quick Broadcast Controls (Audio Toggle + Inline Ticker) ---
+  if (btnQuickAudio) {
+    btnQuickAudio.addEventListener('click', async () => {
+      const g = getCurrentGroup();
+      if (!g) return;
+      const nextMuted = g.muted === false; // if currently unmuted (false), mute it (true); else unmute (false)
+      btnQuickAudio.disabled = true;
+      try {
+        const data = await api(`/api/admin/groups/${encodeURIComponent(g.id)}`, {
+          method: 'PUT',
+          body: JSON.stringify({ muted: nextMuted })
+        });
+        if (data.group) {
+          const idx = groups.findIndex((x) => x.id === g.id);
+          if (idx >= 0) groups[idx] = data.group;
+        }
+        renderKpiStrip();
+        renderQuickControls(false);
+        populateSettingsForms();
+        toast(nextMuted ? 'ปิดเสียงวิดีโอแล้ว' : 'เปิดเสียงวิดีโอแล้ว — ส่งไปยังหน้าจอทันที');
+      } catch (err) {
+        toast(err.message, true);
+      } finally {
+        btnQuickAudio.disabled = false;
+      }
+    });
+  }
+
+  if (btnQuickClock) {
+    btnQuickClock.addEventListener('click', async () => {
+      const g = getCurrentGroup();
+      if (!g) return;
+      const nextClock = !g.showClock;
+      btnQuickClock.disabled = true;
+      try {
+        const data = await api(`/api/admin/groups/${encodeURIComponent(g.id)}`, {
+          method: 'PUT',
+          body: JSON.stringify({ showClock: nextClock })
+        });
+        if (data.group) {
+          const idx = groups.findIndex((x) => x.id === g.id);
+          if (idx >= 0) groups[idx] = data.group;
+        }
+        renderKpiStrip();
+        renderQuickControls(false);
+        populateSettingsForms();
+        toast(nextClock ? 'เปิดนาฬิกามุมขวาบนหน้าจอแล้ว' : 'ปิดนาฬิกามุมขวาบนแล้ว');
+      } catch (err) {
+        toast(err.message, true);
+      } finally {
+        btnQuickClock.disabled = false;
+      }
+    });
+  }
+
+  if (kpiCardScreens) {
+    kpiCardScreens.addEventListener('click', () => {
+      const btn = document.querySelector('.mode-btn[data-view="screens"]');
+      if (btn) btn.click();
+    });
+  }
+
+  if (kpiCardBranches) {
+    kpiCardBranches.addEventListener('click', () => openBranchModal());
+  }
+
+  async function saveQuickTicker(enabled, text, successMsg) {
+    const g = getCurrentGroup();
+    if (!g) return;
+    if (btnSaveQuickTicker) btnSaveQuickTicker.disabled = true;
+    try {
+      const data = await api(`/api/admin/groups/${encodeURIComponent(g.id)}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          tickerEnabled: enabled,
+          tickerText: text
+        })
+      });
+      if (data.group) {
+        const idx = groups.findIndex((x) => x.id === g.id);
+        if (idx >= 0) groups[idx] = data.group;
+      }
+      renderKpiStrip();
+      renderQuickControls(true);
+      populateSettingsForms();
+      toast(successMsg);
+    } catch (err) {
+      toast(err.message, true);
+      renderQuickControls(true);
+    } finally {
+      if (btnSaveQuickTicker) btnSaveQuickTicker.disabled = false;
+    }
+  }
+
+  if (quickTickerEnabled) {
+    quickTickerEnabled.addEventListener('change', () => {
+      const wantOn = quickTickerEnabled.checked;
+      const text = quickTickerText ? quickTickerText.value.trim() : '';
+      if (wantOn && !text) {
+        if (quickTickerText) quickTickerText.focus();
+        toast('กรุณาพิมพ์ข้อความตัววิ่ง แล้วกด "บันทึกตัววิ่ง"');
+        return;
+      }
+      saveQuickTicker(wantOn, text, wantOn ? 'เปิดข้อความตัววิ่งบนหน้าจอแล้ว' : 'ปิดข้อความตัววิ่งแล้ว');
+    });
+  }
+
+  if (quickTickerForm) {
+    quickTickerForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const text = quickTickerText ? quickTickerText.value.trim() : '';
+      const enabled = text.length > 0;
+      if (quickTickerEnabled) quickTickerEnabled.checked = enabled;
+      saveQuickTicker(
+        enabled,
+        text,
+        enabled ? 'อัปเดตข้อความตัววิ่งบนหน้าจอทันทีแล้ว' : 'ล้างและปิดข้อความตัววิ่งแล้ว'
+      );
+    });
+  }
+
   btnReloadAll.addEventListener('click', () => {
     openConfirmModal({
-      modalTitle: '↻ รีเฟรชทุกหน้าจอ',
+      modalTitle: 'รีเฟรชทุกหน้าจอ',
       title: 'สั่งรีเฟรชหน้าเว็บของทุกจอที่ออนไลน์อยู่ใช่หรือไม่?',
       desc: 'หน้าจอที่เชื่อมต่ออยู่ทั้งหมดจะโหลดหน้าใหม่และซิงค์เวลาให้ตรงกันทันที',
-      confirmText: '↻ รีเฟรชทุกจอ',
+      confirmText: 'รีเฟรชทุกจอ',
       danger: false,
       onConfirm: async () => {
         await api('/api/admin/groups/default/control', {
@@ -1382,8 +1731,8 @@
     const cur = getCurrentGroup();
     specialModalTitle.textContent =
       cur && cur.id !== 'default'
-        ? `📢 เพิ่มป้ายข้อความให้ "${cur.name}"`
-        : '📢 เพิ่มป้ายข้อความหลัก (ออกทุกสาขา)';
+        ? `เพิ่มป้ายข้อความให้ "${cur.name}"`
+        : 'เพิ่มป้ายข้อความหลัก (ออกทุกสาขา)';
     updateAnnPreview();
     openModal('specialModal');
   });
@@ -1496,6 +1845,7 @@
           muted: cfgMuted.checked
         })
       });
+      renderQuickControls(true);
       toast('บันทึกการแสดงผลและส่งไปยังหน้าจอแล้ว');
     } catch (err) {
       toast(err.message, true);
@@ -1581,6 +1931,7 @@
         renderAll(true);
       } else if (msg.type === 'SCREENS_UPDATED' && Array.isArray(msg.screens)) {
         screens = msg.screens;
+        renderKpiStrip();
         renderNowPlaying();
         renderScreens();
         renderBranchManageList();

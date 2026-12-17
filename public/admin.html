@@ -4,82 +4,214 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="theme-color" content="#ffffff" />
-  <title>จัดการหน้าจอโฆษณา | AdScreen</title>
-  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
-  <link rel="apple-touch-icon" href="/icon.svg" />
-  <link rel="stylesheet" href="/admin.css?v=6" />
+  <meta name="theme-color" content="#1A1C20" />
+  <title>ระบบจัดการหน้าจอโฆษณา | NT AdScreen</title>
+  <link rel="icon" type="image/svg+xml" href="/icon.svg?v=2" />
+  <link rel="apple-touch-icon" href="/icon.svg?v=2" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/admin.css?v=9" />
 </head>
 <body>
-  <!-- Clean Top Header -->
+  <!-- Executive NT Flagship Top Header -->
   <header class="topbar">
+    <div class="topbar-accent-line" aria-hidden="true"></div>
     <div class="topbar-inner">
       <div class="brand">
-        <img src="/icon.svg" alt="AdScreen" class="brand-icon" />
+        <div class="brand-emblem">
+          <img src="/icon.svg?v=2" alt="NT AdScreen" class="brand-icon" />
+        </div>
         <div class="brand-text">
-          <h1 id="siteTitleEl">จัดการหน้าจอโฆษณา</h1>
-          <div class="conn-line">
-            <span id="wsDot" class="dot"></span>
-            <span id="wsText">กำลังเชื่อมต่อ...</span>
+          <div class="brand-kicker">
+            <span class="nt-chip">NT</span>
+            <span>DIGITAL SIGNAGE COMMAND CENTER</span>
           </div>
+          <h1 id="siteTitleEl">ระบบจัดการหน้าจอโฆษณา</h1>
         </div>
       </div>
 
-      <div class="topbar-actions">
-        <button id="btnOpenShare" type="button" class="btn btn-primary-soft">🔗 ลิงก์เปิดบนจอ</button>
-        <button id="btnOpenSettings" type="button" class="btn btn-outline">⚙️ ตั้งค่า</button>
+      <div class="topbar-right">
+        <div class="conn-pill" title="สถานะการเชื่อมต่อ Real-Time">
+          <span id="wsDot" class="dot"></span>
+          <span id="wsText">กำลังเชื่อมต่อ...</span>
+        </div>
+        <div class="topbar-actions">
+          <button id="btnOpenShare" type="button" class="btn btn-nt-yellow">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+            <span>ลิงก์เปิดบนจอ</span>
+          </button>
+          <button id="btnOpenSettings" type="button" class="btn btn-topbar-ghost">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            <span>ตั้งค่า</span>
+          </button>
+        </div>
       </div>
     </div>
   </header>
 
   <main class="container">
-    <!-- Branch Switcher Bar: Main (All Branches) + Individual Branches + Add Branch -->
-    <div class="branch-bar">
-      <div id="branchPills" class="branch-pills"></div>
-      <button id="btnQuickAddBranch" type="button" class="btn btn-primary-soft btn-sm btn-add-branch">＋ เพิ่ม / จัดการสาขา</button>
-    </div>
+    <!-- Executive KPI Overview Strip -->
+    <section class="kpi-grid" aria-label="ภาพรวมระบบ">
+      <button id="kpiCardScreens" type="button" class="kpi-card kpi-clickable">
+        <div class="kpi-icon kpi-icon-live">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+        </div>
+        <div class="kpi-body">
+          <div class="kpi-label">หน้าจอออนไลน์</div>
+          <div id="kpiOnlineVal" class="kpi-value tabular">0 / 0</div>
+          <div id="kpiOnlineSub" class="kpi-sub">คลิกเพื่อจัดการหน้าจอ</div>
+        </div>
+      </button>
 
-    <!-- Simple 2-Tab Navigation -->
-    <nav class="mode-switch" role="tablist">
-      <button type="button" class="mode-btn active" data-view="ads">
-        🎬 โฆษณา <span id="badgeAdsCount" class="count-pill">0</span>
+      <button id="kpiCardBranches" type="button" class="kpi-card kpi-clickable">
+        <div class="kpi-icon kpi-icon-nt">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l1.5-5h15L21 9"/><path d="M3 9a2 2 0 0 0 4 0 2 2 0 0 0 4 0 2 2 0 0 0 4 0 2 2 0 0 0 4 0"/><path d="M5 11v9h14v-9"/></svg>
+        </div>
+        <div class="kpi-body">
+          <div class="kpi-label">กลุ่ม / สาขาทั้งหมด</div>
+          <div id="kpiBranchVal" class="kpi-value tabular">1 กลุ่ม</div>
+          <div id="kpiBranchSub" class="kpi-sub">คลิกเพื่อเพิ่มหรือจัดการสาขา</div>
+        </div>
       </button>
-      <button type="button" class="mode-btn" data-view="screens">
-        📺 หน้าจอที่เชื่อมต่อ <span id="badgeScreensCount" class="count-pill">0</span>
-      </button>
-    </nav>
+
+      <div class="kpi-card">
+        <div class="kpi-icon kpi-icon-charcoal">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><polygon points="10 9 15 12 10 15 10 9" fill="currentColor" stroke="none"/></svg>
+        </div>
+        <div class="kpi-body">
+          <div class="kpi-label">สื่อในคิวที่เลือก</div>
+          <div id="kpiQueueVal" class="kpi-value tabular">0 รายการ</div>
+          <div id="kpiQueueSub" class="kpi-sub tabular">รอบการฉาย 0 วิ</div>
+        </div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-icon kpi-icon-gold">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/></svg>
+        </div>
+        <div class="kpi-body">
+          <div class="kpi-label">สถานะการออกอากาศ</div>
+          <div id="kpiBroadcastVal" class="kpi-value">กำลังฉาย</div>
+          <div id="kpiBroadcastSub" class="kpi-sub">เสียงปิด • ตัววิ่งปิด</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Branch Switcher + View Switcher Unified Toolbar -->
+    <div class="toolbar-card">
+      <div class="branch-bar">
+        <div class="branch-bar-label">เลือกสาขา:</div>
+        <div id="branchPills" class="branch-pills"></div>
+        <button id="btnQuickAddBranch" type="button" class="btn btn-primary-soft btn-sm btn-add-branch">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          <span>เพิ่ม / จัดการสาขา</span>
+        </button>
+      </div>
+
+      <div class="toolbar-divider"></div>
+
+      <div class="nav-row">
+        <nav class="mode-switch" role="tablist">
+          <button type="button" class="mode-btn active" data-view="ads">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><polygon points="10 9 15 12 10 15 10 9" fill="currentColor" stroke="none"/></svg>
+            <span>คิวโฆษณา &amp; ควบคุมสด</span>
+            <span id="badgeAdsCount" class="count-pill">0</span>
+          </button>
+          <button type="button" class="mode-btn" data-view="screens">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+            <span>หน้าจอที่เชื่อมต่อ</span>
+            <span id="badgeScreensCount" class="count-pill">0</span>
+          </button>
+        </nav>
+      </div>
+    </div>
 
     <!-- ===================================================== -->
     <!-- VIEW 1: ADS & LIVE CONTROL                            -->
     <!-- ===================================================== -->
     <section id="view-ads" class="view active">
-      <!-- Compact Live Now Playing Card -->
-      <div class="card live-card">
-        <div class="live-preview" id="npThumb">
-          <span class="live-empty-icon">📺</span>
+      <!-- Flagship Broadcast Monitor Card + Quick Audio, Clock & Ticker Controls -->
+      <div class="card live-shell">
+        <div class="live-card">
+          <!-- Realistic Mini TV Bezel Monitor -->
+          <div class="tv-bezel-wrap">
+            <div class="tv-bezel">
+              <div class="live-preview" id="npThumb">
+                <svg class="ic-lg live-empty-svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+              </div>
+              <div id="npMiniClock" class="tv-mini-clock hidden">00:00</div>
+              <div id="npMiniTicker" class="tv-mini-ticker hidden">
+                <span id="npMiniTickerText"></span>
+              </div>
+            </div>
+            <div class="tv-stand" aria-hidden="true"></div>
+          </div>
+
+          <div class="live-center">
+            <div class="live-top-row">
+              <span id="npBadge" class="status-badge live"><span class="live-dot"></span>กำลังฉาย</span>
+              <span id="npScopeTag" class="scope-tag hidden">โฆษณาหลัก</span>
+              <span id="npSlidePos" class="slide-pos-pill tabular">สไลด์ 0 / 0</span>
+            </div>
+            <h2 id="npTitle" class="live-title">ยังไม่มีโฆษณาในคิว</h2>
+            <div class="progress-track">
+              <div id="npProgressBar" class="progress-fill"></div>
+            </div>
+            <div class="live-sub-row">
+              <span id="npOnlineText" class="muted small">หน้าจอออนไลน์ 0 จอ</span>
+              <span id="npTimeText" class="live-time-chip tabular">0 / 0 วิ</span>
+            </div>
+          </div>
+
+          <div class="live-controls">
+            <button id="btnPrev" type="button" class="icon-btn transport-btn" title="สไลด์ก่อนหน้า">
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/></svg>
+            </button>
+            <button id="btnPlayPause" type="button" class="btn btn-charcoal btn-play">
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+              <span>หยุด</span>
+            </button>
+            <button id="btnNext" type="button" class="icon-btn transport-btn" title="สไลด์ถัดไป">
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+            </button>
+            <button id="btnResync" type="button" class="btn btn-outline btn-sm" title="ซิงค์เวลาทุกจอให้ตรงกัน">
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+              <span>ซิงค์เวลา</span>
+            </button>
+          </div>
         </div>
 
-        <div class="live-center">
-          <div class="live-top-row">
-            <span id="npBadge" class="status-badge live">● กำลังฉาย</span>
-            <span id="npScopeTag" class="scope-tag hidden">โฆษณาหลัก</span>
-            <span id="npSlidePos" class="muted small">สไลด์ 0 / 0</span>
+        <!-- Quick Broadcast Controls: Audio + Clock + Instant Ticker Editor -->
+        <div class="quick-bar">
+          <div class="quick-toggles-group">
+            <button id="btnQuickAudio" type="button" class="quick-pill-btn" title="เปิดหรือปิดเสียงวิดีโอของกลุ่มนี้">
+              <span id="quickAudioIcon" class="quick-pill-icon"></span>
+              <span id="quickAudioLabel">เสียงวิดีโอ: ปิด</span>
+            </button>
+            <button id="btnQuickClock" type="button" class="quick-pill-btn" title="แสดงหรือซ่อนนาฬิกามุมขวาบนของจอ">
+              <svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              <span id="quickClockLabel">นาฬิกา: ปิด</span>
+            </button>
           </div>
-          <h2 id="npTitle" class="live-title">ยังไม่มีโฆษณาในคิว</h2>
-          <div class="progress-track">
-            <div id="npProgressBar" class="progress-fill"></div>
-          </div>
-          <div class="live-sub-row">
-            <span id="npOnlineText" class="muted small">หน้าจอออนไลน์ 0 จอ</span>
-            <span id="npTimeText" class="muted small tabular">0 / 0 วิ</span>
-          </div>
-        </div>
 
-        <div class="live-controls">
-          <button id="btnPrev" type="button" class="icon-btn" title="ย้อนกลับ">⏮</button>
-          <button id="btnPlayPause" type="button" class="btn btn-primary btn-play">⏸ หยุด</button>
-          <button id="btnNext" type="button" class="icon-btn" title="ถัดไป">⏭</button>
-          <button id="btnResync" type="button" class="btn btn-outline btn-sm" title="ซิงค์เวลาให้ตรงกัน">🔄 ซิงค์</button>
+          <div class="quick-divider" aria-hidden="true"></div>
+
+          <form id="quickTickerForm" class="quick-ticker-form">
+            <label class="toggle-pill" title="เปิดหรือปิดข้อความตัววิ่งด้านล่างจอ">
+              <input id="quickTickerEnabled" type="checkbox" />
+              <span class="toggle-track"></span>
+              <span class="toggle-label">ตัววิ่ง</span>
+            </label>
+            <div class="quick-ticker-input-wrap">
+              <svg class="ic quick-ticker-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
+              <input id="quickTickerText" type="text" maxlength="500" placeholder="พิมพ์ข้อความตัววิ่งด้านล่างจอ แล้วกดบันทึก..." />
+            </div>
+            <button id="btnSaveQuickTicker" type="submit" class="btn btn-primary btn-sm">
+              <svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+              <span>บันทึกตัววิ่ง</span>
+            </button>
+          </form>
         </div>
       </div>
 
@@ -88,18 +220,30 @@
         <div class="section-header">
           <div>
             <div class="section-title-row">
-              <h2 id="playlistHeading">🌐 โฆษณาหลัก (แสดงออกทุกสาขา)</h2>
+              <h2 id="playlistHeading">โฆษณาหลัก (ออกทุกสาขาอัตโนมัติ)</h2>
               <div id="branchHeaderTools" class="branch-header-tools hidden">
-                <button id="btnRenameThisBranch" type="button" class="btn btn-outline btn-sm">✏️ เปลี่ยนชื่อ</button>
-                <button id="btnDeleteThisBranch" type="button" class="btn btn-danger-soft btn-sm">🗑 ลบสาขา</button>
+                <button id="btnRenameThisBranch" type="button" class="btn btn-outline btn-sm">
+                  <svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                  <span>เปลี่ยนชื่อ</span>
+                </button>
+                <button id="btnDeleteThisBranch" type="button" class="btn btn-danger-soft btn-sm">
+                  <svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+                  <span>ลบสาขา</span>
+                </button>
               </div>
             </div>
-            <p id="playlistSubtitle" class="muted small">รูปภาพและวิดีโอในหน้านี้จะแสดงออกทุกสาขาอัตโนมัติ</p>
+            <p id="playlistSubtitle" class="muted small">รูปภาพและวิดีโอในหน้านี้จะแสดงออกทุกสาขาอัตโนมัติ (ลากไฟล์มาวางได้เลย)</p>
           </div>
           <div class="section-actions">
             <input id="quickFileInput" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" class="hidden" />
-            <button id="btnAddMedia" type="button" class="btn btn-primary">＋ เพิ่มรูป / วิดีโอ</button>
-            <button id="btnOpenSpecial" type="button" class="btn btn-outline">＋ ป้ายข้อความ</button>
+            <button id="btnAddMedia" type="button" class="btn btn-primary">
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              <span id="btnAddMediaLabel">เพิ่มรูป / วิดีโอ</span>
+            </button>
+            <button id="btnOpenSpecial" type="button" class="btn btn-outline">
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+              <span>ป้ายข้อความ / เว็บ</span>
+            </button>
           </div>
         </div>
 
@@ -110,8 +254,8 @@
             <span id="hybridModeHint" class="muted small">ฉายโฆษณาหลักร่วมกับโฆษณาของสาขานี้</span>
           </div>
           <div class="hybrid-segment" role="group" aria-label="เลือกโหมดการฉายของสาขา">
-            <button id="btnModeHybrid" type="button" class="hybrid-btn active">🌐 ไฮบริด (หลัก + สาขานี้)</button>
-            <button id="btnModeBranchOnly" type="button" class="hybrid-btn">🏪 เฉพาะสาขานี้เท่านั้น</button>
+            <button id="btnModeHybrid" type="button" class="hybrid-btn active">ไฮบริด (หลัก + สาขานี้)</button>
+            <button id="btnModeBranchOnly" type="button" class="hybrid-btn">เฉพาะสาขานี้เท่านั้น</button>
           </div>
         </div>
 
@@ -134,7 +278,7 @@
       <div id="inheritedGlobalCard" class="card global-inherit-card hidden">
         <div class="inherit-header">
           <div>
-            <h3 id="inheritHeading">🌐 โฆษณาหลักที่ฉายร่วมในสาขานี้ (0 รายการ)</h3>
+            <h3 id="inheritHeading">โฆษณาหลักที่ฉายร่วมในสาขานี้ (0 รายการ)</h3>
             <p class="muted small">โฆษณาหลักจะเล่นวนร่วมกับโฆษณาของสาขานี้โดยอัตโนมัติ</p>
           </div>
           <div class="inherit-actions">
@@ -156,8 +300,14 @@
             <p id="screensSummary" class="muted small">ออนไลน์ 0 จอ จากทั้งหมด 0 จอ</p>
           </div>
           <div class="section-actions">
-            <button id="btnReloadAll" type="button" class="btn btn-outline">↻ รีเฟรชทุกจอ</button>
-            <button id="btnShareFromScreens" type="button" class="btn btn-primary">🔗 ดูลิงก์เชื่อมจอ</button>
+            <button id="btnReloadAll" type="button" class="btn btn-outline">
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+              <span>รีเฟรชทุกจอ</span>
+            </button>
+            <button id="btnShareFromScreens" type="button" class="btn btn-primary">
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+              <span>ดูลิงก์เชื่อมจอ</span>
+            </button>
           </div>
         </div>
         <div id="screensList" class="screens-list"></div>
@@ -171,8 +321,13 @@
   <div id="shareModal" class="modal-backdrop hidden">
     <div class="modal-card">
       <div class="modal-head">
-        <h3>🔗 ลิงก์สำหรับเปิดบนทีวี / iPad / คอม</h3>
-        <button type="button" class="close-btn" data-close="shareModal">✕</button>
+        <div class="modal-head-title">
+          <span class="modal-accent-dot"></span>
+          <h3>ลิงก์สำหรับเปิดบนทีวี / iPad / คอม</h3>
+        </div>
+        <button type="button" class="close-btn" data-close="shareModal" aria-label="ปิด">
+          <svg class="ic" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
       </div>
       <div class="modal-body">
         <div class="field">
@@ -184,14 +339,20 @@
           <input id="screenUrlInput" type="text" readonly />
           <button id="btnCopyUrl" type="button" class="btn btn-primary">คัดลอก</button>
         </div>
-        <div style="margin-top: 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-          <a id="openPreviewBtn" href="/screen" target="_blank" class="btn btn-outline">📺 เปิดหน้าจอนี้</a>
-          <a href="/downloads/AdScreen-TV.apk" download="AdScreen-TV.apk" class="btn btn-primary-soft">📥 โหลด APK กล่อง TV</a>
+        <div class="share-btn-grid">
+          <a id="openPreviewBtn" href="/screen" target="_blank" class="btn btn-outline">
+            <svg class="ic" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+            <span>เปิดหน้าจอนี้</span>
+          </a>
+          <a href="/downloads/AdScreen-TV.apk" download="AdScreen-TV.apk" class="btn btn-charcoal">
+            <svg class="ic" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>โหลด APK กล่อง TV</span>
+          </a>
         </div>
         <div class="tip-box">
-          <div><b>📺 กล่อง Android TV:</b> โหลดติดตั้งไฟล์ <b>AdScreen-TV.apk</b> (จากปุ่มด้านบน หรือเปิดลิงก์ <code>/downloads/AdScreen-TV.apk</code> บนแอป Downloader ในกล่อง TV)</div>
-          <div><b>📱 บน iPad:</b> เปิดลิงก์ด้านบนใน Safari → กดแชร์ → เลือก <b>"เพิ่มไปยังหน้าจอโฮม"</b> เพื่อฉายเต็มจอ</div>
-          <div><b>💻 บนคอม (1 หรือหลายจอ):</b> เปิดลิงก์ใน Chrome/Edge แล้วกด <b>F11</b> เพื่อเต็มจอ (หากต่อหลายจอมอนิเตอร์ สามารถเปิดหลายหน้าต่างในเบราว์เซอร์เดียวกันและลากไปแต่ละจอได้ทันที)</div>
+          <div><b>กล่อง Android TV:</b> โหลดติดตั้งไฟล์ <b>AdScreen-TV.apk</b> (จากปุ่มด้านบน หรือเปิดลิงก์ <code>/downloads/AdScreen-TV.apk</code> บนแอป Downloader ในกล่อง TV)</div>
+          <div><b>บน iPad:</b> เปิดลิงก์ด้านบนใน Safari → กดแชร์ → เลือก <b>"เพิ่มไปยังหน้าจอโฮม"</b> เพื่อฉายเต็มจอ</div>
+          <div><b>บนคอม (1 หรือหลายจอ):</b> เปิดลิงก์ใน Chrome/Edge แล้วกด <b>F11</b> เพื่อเต็มจอ (หากต่อหลายจอมอนิเตอร์ เปิดหลายหน้าต่างลากไปแต่ละจอได้ทันที)</div>
         </div>
       </div>
     </div>
@@ -203,8 +364,13 @@
   <div id="specialModal" class="modal-backdrop hidden">
     <div class="modal-card">
       <div class="modal-head">
-        <h3 id="specialModalTitle">📢 เพิ่มป้ายข้อความ / หน้าเว็บ</h3>
-        <button type="button" class="close-btn" data-close="specialModal">✕</button>
+        <div class="modal-head-title">
+          <span class="modal-accent-dot"></span>
+          <h3 id="specialModalTitle">เพิ่มป้ายข้อความ / หน้าเว็บ</h3>
+        </div>
+        <button type="button" class="close-btn" data-close="specialModal" aria-label="ปิด">
+          <svg class="ic" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
       </div>
       <div class="modal-body">
         <div class="pill-tabs">
@@ -229,12 +395,12 @@
             <div class="field">
               <label>สีพื้นหลัง</label>
               <div id="themePicker" class="theme-picker">
-                <button type="button" class="swatch theme-ocean active" data-theme="ocean"></button>
-                <button type="button" class="swatch theme-sunset" data-theme="sunset"></button>
-                <button type="button" class="swatch theme-emerald" data-theme="emerald"></button>
-                <button type="button" class="swatch theme-royal" data-theme="royal"></button>
-                <button type="button" class="swatch theme-crimson" data-theme="crimson"></button>
-                <button type="button" class="swatch theme-dark" data-theme="dark"></button>
+                <button type="button" class="swatch theme-ocean active" data-theme="ocean" aria-label="สีน้ำเงิน"></button>
+                <button type="button" class="swatch theme-sunset" data-theme="sunset" aria-label="สีส้ม"></button>
+                <button type="button" class="swatch theme-emerald" data-theme="emerald" aria-label="สีเขียว"></button>
+                <button type="button" class="swatch theme-royal" data-theme="royal" aria-label="สีม่วง"></button>
+                <button type="button" class="swatch theme-crimson" data-theme="crimson" aria-label="สีแดง"></button>
+                <button type="button" class="swatch theme-dark" data-theme="dark" aria-label="สีเข้ม"></button>
               </div>
             </div>
             <div class="field field-narrow">
@@ -270,8 +436,13 @@
   <div id="editItemModal" class="modal-backdrop hidden">
     <div class="modal-card modal-sm">
       <div class="modal-head">
-        <h3>✏️ แก้ไขรายการ</h3>
-        <button type="button" class="close-btn" data-close="editItemModal">✕</button>
+        <div class="modal-head-title">
+          <span class="modal-accent-dot"></span>
+          <h3>แก้ไขรายการ</h3>
+        </div>
+        <button type="button" class="close-btn" data-close="editItemModal" aria-label="ปิด">
+          <svg class="ic" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
       </div>
       <form id="editItemForm" class="modal-body">
         <input id="editItemId" type="hidden" />
@@ -285,6 +456,7 @@
         </div>
         <label class="switch-row" style="margin-bottom: 18px;">
           <input id="editItemEnabled" type="checkbox" />
+          <span class="switch-visual"></span>
           <span>เปิดใช้งานรายการนี้ในคิว</span>
         </label>
         <div class="modal-footer-row">
@@ -301,15 +473,21 @@
   <div id="settingsModal" class="modal-backdrop hidden">
     <div class="modal-card modal-lg">
       <div class="modal-head">
-        <h3>⚙️ ตั้งค่าระบบ</h3>
-        <button type="button" class="close-btn" data-close="settingsModal">✕</button>
+        <div class="modal-head-title">
+          <span class="modal-accent-dot"></span>
+          <h3>ตั้งค่าระบบ</h3>
+        </div>
+        <button type="button" class="close-btn" data-close="settingsModal" aria-label="ปิด">
+          <svg class="ic" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
       </div>
       <div class="modal-body settings-scroll">
         <!-- 1. Ticker & Display -->
         <form id="displaySettingsForm" class="settings-block">
-          <h4 id="displaySettingsTitle">📢 ข้อความตัววิ่ง &amp; รูปแบบการแสดงผล</h4>
+          <h4 id="displaySettingsTitle">ข้อความตัววิ่ง &amp; รูปแบบการแสดงผล</h4>
           <label class="switch-row">
             <input id="cfgTickerEnabled" type="checkbox" />
+            <span class="switch-visual"></span>
             <span>เปิดข้อความตัววิ่งด้านล่างจอ</span>
           </label>
           <div class="field" style="margin-top: 10px;">
@@ -334,14 +512,16 @@
           <div class="checks-inline">
             <label class="switch-row">
               <input id="cfgShowClock" type="checkbox" />
+              <span class="switch-visual"></span>
               <span>แสดงนาฬิกามุมขวาบน</span>
             </label>
             <label class="switch-row">
               <input id="cfgMuted" type="checkbox" />
-              <span>ปิดเสียงวิดีโอเริ่มต้น (แนะนำสำหรับ iPad/ทีวี)</span>
+              <span class="switch-visual"></span>
+              <span>ปิดเสียงวิดีโอเริ่มต้น</span>
             </label>
           </div>
-          <div class="field" style="margin-top: 10px;">
+          <div class="field" style="margin-top: 12px;">
             <label for="cfgTickerSpeed">ความเร็วตัววิ่ง (<span id="cfgTickerSpeedVal">22</span> วิ/รอบ)</label>
             <input id="cfgTickerSpeed" type="range" min="8" max="60" value="22" />
           </div>
@@ -350,7 +530,7 @@
 
         <!-- 2. Site Title & Screen Access Key -->
         <form id="systemSettingsForm" class="settings-block">
-          <h4>🔒 ชื่อระบบ &amp; รหัสป้องกันหน้าจอ</h4>
+          <h4>ชื่อระบบ &amp; รหัสป้องกันหน้าจอ</h4>
           <div class="row-2">
             <div class="field">
               <label for="sysSiteTitle">ชื่อระบบด้านบน</label>
@@ -366,7 +546,7 @@
 
         <!-- 3. Change Password & Logout -->
         <form id="passwordForm" class="settings-block">
-          <h4>🔑 เปลี่ยนรหัสผ่านผู้ดูแล</h4>
+          <h4>เปลี่ยนรหัสผ่านผู้ดูแล</h4>
           <div class="row-3">
             <input id="pwCurrent" type="password" placeholder="รหัสปัจจุบัน" required />
             <input id="pwNew" type="password" placeholder="รหัสใหม่ (6+ ตัว)" minlength="6" required />
@@ -387,20 +567,25 @@
   <div id="branchModal" class="modal-backdrop hidden">
     <div class="modal-card modal-lg">
       <div class="modal-head">
-        <h3>🏪 เพิ่มและจัดการสาขา</h3>
-        <button type="button" class="close-btn" data-close="branchModal">✕</button>
+        <div class="modal-head-title">
+          <span class="modal-accent-dot"></span>
+          <h3>เพิ่มและจัดการสาขา</h3>
+        </div>
+        <button type="button" class="close-btn" data-close="branchModal" aria-label="ปิด">
+          <svg class="ic" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
       </div>
       <div class="modal-body settings-scroll">
         <form id="addBranchForm" class="settings-block">
-          <h4>＋ เพิ่มสาขาใหม่</h4>
+          <h4>เพิ่มสาขาใหม่</h4>
           <div class="add-branch-row">
             <input id="newBranchName" type="text" maxlength="60" placeholder="กรอกชื่อสาขา เช่น สาขาสยาม, จอหน้าร้าน, จอชั้น 2" required />
-            <button id="btnSubmitNewBranch" type="submit" class="btn btn-primary">＋ สร้างสาขา</button>
+            <button id="btnSubmitNewBranch" type="submit" class="btn btn-primary">สร้างสาขา</button>
           </div>
         </form>
 
         <div class="settings-block">
-          <h4>📋 สาขาทั้งหมดที่มีอยู่ (<span id="branchManageCount">0</span>)</h4>
+          <h4>สาขาทั้งหมดที่มีอยู่ (<span id="branchManageCount">0</span>)</h4>
           <div id="branchManageList" class="branch-manage-list"></div>
         </div>
       </div>
@@ -413,8 +598,13 @@
   <div id="renameModal" class="modal-backdrop hidden">
     <div class="modal-card modal-sm">
       <div class="modal-head">
-        <h3 id="renameModalTitle">✏️ เปลี่ยนชื่อ</h3>
-        <button type="button" class="close-btn" data-close="renameModal">✕</button>
+        <div class="modal-head-title">
+          <span class="modal-accent-dot"></span>
+          <h3 id="renameModalTitle">เปลี่ยนชื่อ</h3>
+        </div>
+        <button type="button" class="close-btn" data-close="renameModal" aria-label="ปิด">
+          <svg class="ic" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
       </div>
       <form id="renameModalForm" class="modal-body">
         <div class="field">
@@ -435,8 +625,13 @@
   <div id="confirmModal" class="modal-backdrop hidden">
     <div class="modal-card modal-sm">
       <div class="modal-head">
-        <h3 id="confirmModalTitle">ยืนยันการดำเนินการ</h3>
-        <button type="button" class="close-btn" data-close="confirmModal">✕</button>
+        <div class="modal-head-title">
+          <span class="modal-accent-dot"></span>
+          <h3 id="confirmModalTitle">ยืนยันการดำเนินการ</h3>
+        </div>
+        <button type="button" class="close-btn" data-close="confirmModal" aria-label="ปิด">
+          <svg class="ic" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
       </div>
       <div class="modal-body">
         <div id="confirmNoticeBox" class="danger-notice">
@@ -453,6 +648,6 @@
 
   <div id="toastContainer" class="toast-container"></div>
 
-  <script src="/admin.js?v=8"></script>
+  <script src="/admin.js?v=10"></script>
 </body>
 </html>
