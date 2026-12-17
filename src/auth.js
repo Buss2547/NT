@@ -97,8 +97,8 @@ function verifyToken(token, secret) {
   }
 }
 
-function createSessionCookie(res, req, username, secret) {
-  const now = Date.now();
+function createSessionCookie(res, req, username, secret, minIat = 0) {
+  const now = Math.max(Date.now(), Number(minIat) || 0);
   const token = signToken(
     {
       sub: username,
@@ -145,8 +145,8 @@ function getAuthenticatedAdmin(req, store) {
   if (!payload || payload.sub !== store.state.auth.username) {
     return null;
   }
-  // Invalidate tokens minted before last password change
-  if (payload.iat < (store.state.auth.updatedAt || 0) - 1000) {
+  // Invalidate tokens minted before last password change/reset immediately
+  if (payload.iat < (store.state.auth.updatedAt || 0)) {
     return null;
   }
   return payload;

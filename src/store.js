@@ -27,17 +27,43 @@ function verifyPassword(password, storedHash) {
   return crypto.timingSafeEqual(derived, storedBuf);
 }
 
+function generateReadableRecoveryKey() {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const bytes = crypto.randomBytes(12);
+  let raw = '';
+  for (let i = 0; i < 12; i++) {
+    raw += alphabet[bytes[i] % alphabet.length];
+  }
+  return `ADS-${raw.slice(0, 4)}-${raw.slice(4, 8)}-${raw.slice(8, 12)}`;
+}
+
 function createDefaultState() {
   const now = Date.now();
   const initialUsername = (process.env.ADMIN_USER || 'admin').trim();
   const initialPassword = process.env.ADMIN_PASSWORD || 'admin1234';
   const sessionSecret = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+  const envRecoveryKey = (process.env.ADMIN_RECOVERY_KEY || '').trim();
+  let recoveryKeyHash = '';
+  let recoveryKeySource = 'env';
+
+  if (envRecoveryKey.length >= 6) {
+    recoveryKeyHash = hashPassword(envRecoveryKey);
+    recoveryKeySource = 'env';
+  } else {
+    const generated = generateReadableRecoveryKey();
+    recoveryKeyHash = hashPassword(generated);
+    recoveryKeySource = 'auto';
+    console.log(`[Auth] Initial Recovery Key generated (save this safely): ${generated}`);
+  }
 
   return {
     version: 2,
     auth: {
       username: initialUsername,
       passwordHash: hashPassword(initialPassword),
+      recoveryKeyHash,
+      recoveryKeySource,
+      recoveryKeyUpdatedAt: now,
       sessionSecret,
       updatedAt: now
     },
@@ -121,6 +147,22 @@ class Store {
       screens: parsed.screens && typeof parsed.screens === 'object' ? parsed.screens : {}
     };
 
+    let shouldPersistAuth = false;
+    const envRecoveryKey = (process.env.ADMIN_RECOVERY_KEY || '').trim();
+    const hadRecoveryHash = Boolean(parsed.auth && parsed.auth.recoveryKeyHash);
+
+    if (envRecoveryKey.length >= 6 && state.auth.recoveryKeySource !== 'custom') {
+      if (!hadRecoveryHash || !verifyPassword(envRecoveryKey, state.auth.recoveryKeyHash)) {
+        state.auth.recoveryKeyHash = hashPassword(envRecoveryKey);
+        state.auth.recoveryKeySource = 'env';
+        state.auth.recoveryKeyUpdatedAt = Date.now();
+        shouldPersistAuth = true;
+      }
+    } else if (!hadRecoveryHash) {
+      // Persist the auto-generated recovery key from def.auth so it stays valid across restarts
+      shouldPersistAuth = true;
+    }
+
     if (process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 16) {
       state.auth.sessionSecret = process.env.SESSION_SECRET;
     }
@@ -142,6 +184,14 @@ class Store {
       g.tickerText = typeof g.tickerText === 'string' ? g.tickerText : '';
       g.tickerSpeedSec = Number.isFinite(g.tickerSpeedSec) ? Math.max(8, Math.min(90, g.tickerSpeedSec)) : 22;
       g.items = Array.isArray(g.items) ? g.items : [];
+    }
+
+    if (shouldPersistAuth) {
+      try {
+        this._writeAtomic(state);
+      } catch (err) {
+        console.error('[Store] Failed to persist recovery key update:', err.message);
+      }
     }
 
     return state;
@@ -281,5 +331,6 @@ module.exports = {
   DATA_DIR,
   UPLOADS_DIR,
   hashPassword,
-  verifyPassword
+  verifyPassword,
+  generateReadableRecoveryKey
 };

@@ -8,7 +8,7 @@
   let selectedGroupId = localStorage.getItem('ad_admin_group_id') || 'default';
   let serverClockOffset = 0;
   let adminWs = null;
-  let selectedTheme = 'ocean';
+  let selectedTheme = 'crimson';
   let lastPreviewKey = '';
 
   // --- DOM ---
@@ -21,6 +21,7 @@
   const badgeScreensCount = document.getElementById('badgeScreensCount');
 
   const npThumb = document.getElementById('npThumb');
+  const tvOnAirTag = document.getElementById('tvOnAirTag');
   const npMiniClock = document.getElementById('npMiniClock');
   const npMiniTicker = document.getElementById('npMiniTicker');
   const npMiniTickerText = document.getElementById('npMiniTickerText');
@@ -140,6 +141,7 @@
 
   // Settings Modal
   const btnOpenSettings = document.getElementById('btnOpenSettings');
+  const btnTopLogout = document.getElementById('btnTopLogout');
   const displaySettingsTitle = document.getElementById('displaySettingsTitle');
   const displaySettingsForm = document.getElementById('displaySettingsForm');
   const cfgTickerEnabled = document.getElementById('cfgTickerEnabled');
@@ -155,6 +157,13 @@
   const sysScreenKey = document.getElementById('sysScreenKey');
   const passwordForm = document.getElementById('passwordForm');
   const logoutBtn = document.getElementById('logoutBtn');
+  const recoveryKeyForm = document.getElementById('recoveryKeyForm');
+  const recoveryStatusBadge = document.getElementById('recoveryStatusBadge');
+  const rkCurrentPw = document.getElementById('rkCurrentPw');
+  const rkNewKey = document.getElementById('rkNewKey');
+  const btnGenRecoveryKey = document.getElementById('btnGenRecoveryKey');
+  const btnCopyRecoveryKey = document.getElementById('btnCopyRecoveryKey');
+  const btnSaveRecoveryKey = document.getElementById('btnSaveRecoveryKey');
   const toastContainer = document.getElementById('toastContainer');
 
   // --- Helpers ---
@@ -535,7 +544,20 @@
       ldot.className = 'live-dot';
       npBadge.appendChild(ldot);
       npBadge.appendChild(document.createTextNode(g.id === 'default' ? 'กำลังฉายทุกสาขา' : `กำลังฉาย (${g.name})`));
-      btnPlayPause.innerHTML = `${ICONS.pause}<span>หยุด</span>`;
+      btnPlayPause.innerHTML = `${ICONS.pause}<span>หยุดชั่วคราว</span>`;
+    }
+
+    if (tvOnAirTag) {
+      if (effective.length === 0) {
+        tvOnAirTag.className = 'tv-onair-tag is-idle';
+        tvOnAirTag.innerHTML = '<span class="onair-dot"></span>STANDBY';
+      } else if (g.mode === 'paused') {
+        tvOnAirTag.className = 'tv-onair-tag is-paused';
+        tvOnAirTag.innerHTML = '<span class="onair-dot"></span>PAUSED';
+      } else {
+        tvOnAirTag.className = 'tv-onair-tag';
+        tvOnAirTag.innerHTML = '<span class="onair-dot"></span>ON AIR';
+      }
     }
 
     if (effective.length === 0) {
@@ -767,13 +789,29 @@
       title.title = item.title || '';
       titleGroup.appendChild(title);
 
-      const metaLine = document.createElement('div');
+      const metaRow = document.createElement('div');
+      metaRow.className = 'media-meta-row';
+      const typeTag = document.createElement('span');
+      const typeClass =
+        item.type === 'video'
+          ? 'is-video'
+          : item.type === 'image'
+            ? 'is-image'
+            : item.type === 'webpage'
+              ? 'is-webpage'
+              : 'is-announcement';
+      typeTag.className = `type-badge ${typeClass}`;
+      typeTag.textContent = itemTypeLabel(item.type);
+      metaRow.appendChild(typeTag);
+
+      const metaLine = document.createElement('span');
       metaLine.className = 'media-meta-line';
-      const metaParts = [itemTypeLabel(item.type), formatDurationThai(item.durationSec || 10)];
+      const metaParts = [formatDurationThai(item.durationSec || 10)];
       const sz = formatBytes(item.sizeBytes);
       if (sz) metaParts.push(sz);
       metaLine.textContent = metaParts.join(' • ');
-      titleGroup.appendChild(metaLine);
+      metaRow.appendChild(metaLine);
+      titleGroup.appendChild(metaRow);
       body.appendChild(titleGroup);
 
       const actions = document.createElement('div');
@@ -783,9 +821,9 @@
       btnPlay.type = 'button';
       btnPlay.className = `btn btn-sm btn-play-now ${isActive ? 'btn-primary-soft' : 'btn-primary'}`;
       if (isActive) {
-        btnPlay.textContent = 'กำลังฉายอยู่';
+        btnPlay.textContent = 'กำลังฉาย';
       } else {
-        btnPlay.innerHTML = `${ICONS.play}<span>${isGlobal ? 'ฉายทุกสาขาตอนนี้' : 'ฉายสาขานี้ตอนนี้'}</span>`;
+        btnPlay.innerHTML = `${ICONS.play}<span>${isGlobal ? 'ฉายทุกสาขา' : 'ฉายตอนนี้'}</span>`;
       }
       btnPlay.disabled = item.enabled === false;
       btnPlay.addEventListener('click', async () => {
@@ -857,6 +895,14 @@
       card.appendChild(body);
       playlistGrid.appendChild(card);
     });
+
+    // Quick-Add Upload Slot Card right at the end of the grid (super intuitive!)
+    const addTile = document.createElement('button');
+    addTile.type = 'button';
+    addTile.className = 'add-media-tile';
+    addTile.innerHTML = `<span class="add-tile-circle">${ICONS.uploadLg}</span><span class="add-tile-title">เพิ่มรูปภาพ / วิดีโอใหม่</span><span class="add-tile-sub">คลิกเลือกไฟล์ หรือลากไฟล์มาวางที่นี่ได้เลย</span>`;
+    addTile.addEventListener('click', () => quickFileInput.click());
+    playlistGrid.appendChild(addTile);
   }
 
   function renderHybridBar(branchGroup) {
@@ -997,7 +1043,7 @@
   function renderScreens() {
     const onlineCount = screens.filter((s) => s.online).length;
     badgeScreensCount.textContent = `${onlineCount}`;
-    screensSummary.textContent = `ออนไลน์ ${onlineCount} จอ จากทั้งหมด ${screens.length} จอ`;
+    screensSummary.textContent = `ออนไลน์ ${onlineCount} จอ จากทั้งหมด ${screens.length} จอ • เลือกสาขาหรือตั้งชื่อแต่ละจอจากหน้านี้ได้ทันที`;
     screensList.innerHTML = '';
 
     if (screens.length === 0) {
@@ -1056,13 +1102,19 @@
       const actions = document.createElement('div');
       actions.className = 'screen-actions';
 
-      // Always show branch assignment selector so any TV/iPad can be assigned to a branch in 1 click
+      // Always show branch assignment selector with a clear label so staff know what it controls
+      const branchWrap = document.createElement('label');
+      branchWrap.className = 'screen-branch-wrap';
+      const branchLbl = document.createElement('span');
+      branchLbl.textContent = 'สาขา:';
+      branchWrap.appendChild(branchLbl);
+
       const sel = document.createElement('select');
       sel.title = 'เลือกสาขาให้หน้าจอนี้';
       for (const g of groups) {
         const opt = document.createElement('option');
         opt.value = g.id;
-        opt.textContent = g.id === 'default' ? 'โฆษณาหลักอย่างเดียว' : `สาขา: ${g.name}`;
+        opt.textContent = g.id === 'default' ? 'โฆษณาหลักอย่างเดียว' : g.name;
         sel.appendChild(opt);
       }
       sel.value = scr.groupId;
@@ -1078,7 +1130,8 @@
           toast(err.message, true);
         }
       });
-      actions.appendChild(sel);
+      branchWrap.appendChild(sel);
+      actions.appendChild(branchWrap);
 
       const btnRen = document.createElement('button');
       btnRen.type = 'button';
@@ -1161,7 +1214,7 @@
 
   function renderKpiStrip() {
     const onlineTotal = screens.filter((s) => s.online).length;
-    if (kpiOnlineVal) kpiOnlineVal.textContent = `${onlineTotal} / ${screens.length} จอ`;
+    if (kpiOnlineVal) kpiOnlineVal.textContent = `${onlineTotal}/${screens.length} จอ`;
     if (kpiOnlineSub) {
       kpiOnlineSub.textContent = onlineTotal > 0 ? 'เชื่อมต่อออนไลน์ปกติ • คลิกจัดการ' : 'ยังไม่มีหน้าจอเชื่อมต่อ';
     }
@@ -1177,7 +1230,7 @@
     const totalSec = effective.reduce((sum, it) => sum + Math.max(2, Number(it.durationSec) || 10), 0);
     if (kpiQueueVal) kpiQueueVal.textContent = `${effective.length} รายการ`;
     if (kpiQueueSub) {
-      kpiQueueSub.textContent = effective.length > 0 ? `รอบการฉาย ${formatDurationThai(totalSec)}` : 'ยังไม่มีสื่อในคิวนี้';
+      kpiQueueSub.textContent = effective.length > 0 ? `รอบฉาย ${formatDurationThai(totalSec)}` : 'ยังไม่มีสื่อในคิว';
     }
 
     if (g) {
@@ -1282,7 +1335,7 @@
   // --- Reusable Modals: Rename & Confirm ---
   function openRenameModal({ modalTitle, label, initialValue, placeholder, onSubmit }) {
     pendingRenameHandler = onSubmit;
-    renameModalTitle.textContent = modalTitle || '✏️ เปลี่ยนชื่อ';
+    renameModalTitle.textContent = modalTitle || 'เปลี่ยนชื่อ';
     renameModalLabel.textContent = label || 'ชื่อใหม่';
     renameModalInput.value = initialValue || '';
     renameModalInput.placeholder = placeholder || 'กรอกชื่อใหม่';
@@ -1350,7 +1403,7 @@
   function openRenameBranchModal(group) {
     if (!group || group.id === 'default') return;
     openRenameModal({
-      modalTitle: '✏️ เปลี่ยนชื่อสาขา',
+      modalTitle: 'เปลี่ยนชื่อสาขา',
       label: 'ชื่อสาขาใหม่',
       initialValue: group.name || '',
       placeholder: 'กรอกชื่อสาขาใหม่',
@@ -1382,10 +1435,10 @@
         : 'สาขานี้จะถูกลบออกจากระบบทันที (หน้าจอที่เชื่อมอยู่จะกลับไปฉาย "โฆษณาหลัก" อัตโนมัติ)';
 
     openConfirmModal({
-      modalTitle: '🗑 ยืนยันการลบสาขา',
+      modalTitle: 'ยืนยันการลบสาขา',
       title: `ต้องการลบสาขา "${group.name}" ใช่หรือไม่?`,
       desc,
-      confirmText: '🗑 ยืนยันลบสาขา',
+      confirmText: 'ยืนยันลบสาขา',
       danger: true,
       onConfirm: async () => {
         const data = await api(`/api/admin/groups/${encodeURIComponent(group.id)}`, { method: 'DELETE' });
@@ -1431,7 +1484,7 @@
       toast(err.message, true);
     } finally {
       btnSubmitNewBranch.disabled = false;
-      btnSubmitNewBranch.textContent = '＋ สร้างสาขา';
+      btnSubmitNewBranch.textContent = 'สร้างสาขา';
     }
   });
 
@@ -1889,10 +1942,91 @@
     }
   });
 
-  logoutBtn.addEventListener('click', async () => {
+  async function performLogout() {
     await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
-    window.location.href = '/login';
-  });
+    window.location.href = '/login?loggedout=1';
+  }
+
+  logoutBtn.addEventListener('click', performLogout);
+
+  if (btnTopLogout) {
+    btnTopLogout.addEventListener('click', () => {
+      openConfirmModal({
+        modalTitle: 'ออกจากระบบผู้ดูแล',
+        title: 'ต้องการออกจากระบบผู้ดูแลใช่หรือไม่?',
+        desc: 'หน้าจอทีวีที่กำลังฉายอยู่จะยังคงทำงานต่อตามปกติ และจะต้องเข้าสู่ระบบใหม่เมื่อกลับมาจัดการคิวโฆษณา',
+        confirmText: 'ออกจากระบบ',
+        danger: true,
+        onConfirm: performLogout
+      });
+    });
+  }
+
+  function generateClientRecoveryKey() {
+    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const arr = new Uint8Array(12);
+    if (window.crypto && window.crypto.getRandomValues) {
+      window.crypto.getRandomValues(arr);
+    } else {
+      for (let i = 0; i < 12; i++) arr[i] = Math.floor(Math.random() * 256);
+    }
+    let raw = '';
+    for (let i = 0; i < 12; i++) raw += alphabet[arr[i] % alphabet.length];
+    return `ADS-${raw.slice(0, 4)}-${raw.slice(4, 8)}-${raw.slice(8, 12)}`;
+  }
+
+  if (btnGenRecoveryKey && rkNewKey) {
+    btnGenRecoveryKey.addEventListener('click', () => {
+      rkNewKey.value = generateClientRecoveryKey();
+      rkNewKey.focus();
+      rkNewKey.select();
+      toast('สุ่มรหัสกู้คืนใหม่แล้ว — อย่าลืมคัดลอกเก็บไว้ก่อนกดบันทึกนะครับ');
+    });
+  }
+
+  if (btnCopyRecoveryKey && rkNewKey) {
+    btnCopyRecoveryKey.addEventListener('click', async () => {
+      const val = rkNewKey.value.trim();
+      if (!val) return toast('กรุณากรอกหรือกดสุ่มรหัสกู้คืนก่อนคัดลอก', true);
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(val);
+        } else {
+          rkNewKey.focus();
+          rkNewKey.select();
+          document.execCommand('copy');
+        }
+        toast('คัดลอกรหัสกู้คืนเรียบร้อยแล้ว — เก็บไว้ในที่ปลอดภัยนะครับ');
+      } catch (_) {
+        toast('คัดลอกไม่สำเร็จ กรุณากดคัดลอกด้วยตัวเอง', true);
+      }
+    });
+  }
+
+  if (recoveryKeyForm) {
+    recoveryKeyForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const curPw = rkCurrentPw.value;
+      const newKey = rkNewKey.value.trim();
+      if (newKey.length < 6) {
+        return toast('รหัสกู้คืนต้องมีอย่างน้อย 6 ตัวอักษร', true);
+      }
+      if (btnSaveRecoveryKey) btnSaveRecoveryKey.disabled = true;
+      try {
+        await api('/api/auth/recovery-key', {
+          method: 'POST',
+          body: JSON.stringify({ currentPassword: curPw, newRecoveryKey: newKey })
+        });
+        recoveryKeyForm.reset();
+        if (recoveryStatusBadge) recoveryStatusBadge.textContent = 'ตั้งค่าเองแล้ว';
+        toast('บันทึกรหัสกู้คืนฉุกเฉินใหม่เรียบร้อยแล้ว');
+      } catch (err) {
+        toast(err.message, true);
+      } finally {
+        if (btnSaveRecoveryKey) btnSaveRecoveryKey.disabled = false;
+      }
+    });
+  }
 
   // --- Admin WebSocket ---
   function connectAdminWs() {
@@ -1956,8 +2090,13 @@
       const data = await api('/api/admin/bootstrap');
       if (data.serverTime) serverClockOffset = data.serverTime - Date.now();
       settings = data.settings || settings;
-      if (data.authDisabled && passwordForm) {
-        passwordForm.classList.add('hidden');
+      if (data.authDisabled) {
+        if (passwordForm) passwordForm.classList.add('hidden');
+        if (recoveryKeyForm) recoveryKeyForm.classList.add('hidden');
+        if (btnTopLogout) btnTopLogout.classList.add('hidden');
+      } else if (data.authInfo && recoveryStatusBadge) {
+        recoveryStatusBadge.textContent =
+          data.authInfo.recoveryKeySource === 'custom' ? 'ตั้งค่าเองแล้ว' : 'พร้อมใช้งาน';
       }
       groups = data.groups || [];
       screens = data.screens || [];

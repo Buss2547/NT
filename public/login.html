@@ -2,144 +2,678 @@
 <html lang="th">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>เข้าสู่ระบบ | AdScreen</title>
-  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#111318" />
+  <title>เข้าสู่ระบบผู้ดูแล | AdScreen</title>
+  <link rel="icon" type="image/svg+xml" href="/icon.svg?v=3" />
+  <link rel="apple-touch-icon" href="/icon.svg?v=3" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Prompt:wght@500;600;700&display=swap" rel="stylesheet" />
   <style>
+    :root {
+      --bg: #f5f6f8;
+      --surface: #ffffff;
+      --surface-soft: #f8f9fb;
+      --border: #e6e9ef;
+      --border-strong: #d2d6e0;
+      --text: #111318;
+      --text-secondary: #373c48;
+      --muted: #666e7d;
+      --red: #d91e2a;
+      --red-bright: #ef233c;
+      --red-hover: #b81420;
+      --red-soft: #fff1f2;
+      --red-border: #fecdd3;
+      --dark: #111318;
+      --success: #059669;
+      --success-soft: #ecfdf5;
+      --success-border: #a7f3d0;
+    }
+
     * { box-sizing: border-box; margin: 0; padding: 0; }
+
     body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans Thai', sans-serif;
-      background: #f1f5f9;
-      color: #0f172a;
+      font-family: 'IBM Plex Sans Thai', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans Thai', sans-serif;
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(960px 420px at 50% -80px, rgba(217, 30, 42, 0.12), transparent 68%);
+      color: var(--text);
       min-height: 100vh;
       display: flex;
       align-items: center;
       justify-content: center;
       padding: 20px;
+      -webkit-font-smoothing: antialiased;
+      line-height: 1.5;
     }
+
+    .ic {
+      width: 17px;
+      height: 17px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.95;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex-shrink: 0;
+      display: block;
+    }
+
+    .hidden { display: none !important; }
+
     .card {
       width: 100%;
-      max-width: 390px;
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-radius: 22px;
-      padding: 32px 26px;
-      box-shadow: 0 12px 36px rgba(15, 23, 42, 0.06);
+      max-width: 432px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: 0 24px 60px -18px rgba(17, 19, 24, 0.22);
     }
-    .header {
+
+    /* Obsidian Carbon & Crimson Studio Header */
+    .card-top {
+      position: relative;
+      background: linear-gradient(135deg, #101218 0%, #171b24 60%, #22141b 100%);
+      border-top: 4px solid var(--red);
+      padding: 28px 26px 24px;
       text-align: center;
-      margin-bottom: 22px;
-    }
-    .header img { width: 52px; height: 52px; margin-bottom: 10px; }
-    .header h1 { font-size: 1.35rem; margin-bottom: 4px; }
-    .header p { color: #64748b; font-size: 0.9rem; }
-    .field { margin-bottom: 14px; }
-    label {
-      display: block;
-      font-size: 0.88rem;
-      font-weight: 600;
-      color: #334155;
-      margin-bottom: 6px;
-    }
-    input {
-      width: 100%;
-      padding: 13px 14px;
-      font-size: 1rem;
-      background: #f8fafc;
-      border: 1px solid #cbd5e1;
-      border-radius: 12px;
-      color: #0f172a;
-      outline: none;
-    }
-    input:focus {
-      background: #ffffff;
-      border-color: #2563eb;
-      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
-    }
-    button {
-      width: 100%;
-      padding: 14px;
-      margin-top: 6px;
-      border: none;
-      border-radius: 12px;
-      background: #2563eb;
       color: #ffffff;
-      font-size: 1rem;
-      font-weight: 700;
-      cursor: pointer;
+      overflow: hidden;
     }
-    button:hover { background: #1d4ed8; }
-    button:disabled { opacity: 0.6; cursor: wait; }
-    .error {
-      display: none;
+
+    .card-top::before {
+      content: '';
+      position: absolute;
+      top: -55px;
+      right: -35px;
+      width: 240px;
+      height: 180px;
+      background: radial-gradient(circle, rgba(239, 35, 60, 0.28) 0%, transparent 72%);
+      pointer-events: none;
+    }
+
+    .emblem {
+      position: relative;
+      z-index: 1;
+      width: 58px;
+      height: 58px;
+      margin: 0 auto 14px;
+      border-radius: 15px;
+      background: #171b24;
+      border: 1px solid rgba(239, 35, 60, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 26px rgba(239, 35, 60, 0.25);
+    }
+
+    .emblem img {
+      width: 42px;
+      height: 42px;
+      display: block;
+    }
+
+    .brand-tag {
+      position: relative;
+      z-index: 1;
+      font-family: 'Prompt', sans-serif;
+      font-size: 0.74rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      color: rgba(255, 255, 255, 0.85);
+      margin-bottom: 5px;
+    }
+
+    .brand-tag span {
+      color: var(--red-bright);
+    }
+
+    .card-top h1 {
+      position: relative;
+      z-index: 1;
+      font-family: 'Prompt', 'IBM Plex Sans Thai', sans-serif;
+      font-size: 1.32rem;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      margin-bottom: 4px;
+    }
+
+    .card-top p {
+      position: relative;
+      z-index: 1;
+      color: rgba(255, 255, 255, 0.68);
+      font-size: 0.85rem;
+    }
+
+    .card-body {
+      padding: 26px;
+    }
+
+    /* Alert Boxes */
+    .alert {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      padding: 11px 13px;
+      border-radius: 11px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      margin-bottom: 16px;
+      line-height: 1.45;
+      animation: fadeSlide 0.18s ease;
+    }
+
+    .alert-error {
       background: #fef2f2;
       border: 1px solid #fecaca;
       color: #b91c1c;
-      padding: 10px 12px;
+    }
+
+    .alert-success {
+      background: var(--success-soft);
+      border: 1px solid var(--success-border);
+      color: #065f46;
+    }
+
+    .info-banner {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--red);
       border-radius: 10px;
-      font-size: 0.88rem;
-      margin-bottom: 14px;
+      padding: 11px 13px;
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      margin-bottom: 16px;
+      line-height: 1.55;
     }
-    .back {
+
+    .info-banner b {
+      color: var(--dark);
+    }
+
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(5px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .panel {
+      animation: fadeSlide 0.2s ease;
+    }
+
+    .field {
+      margin-bottom: 15px;
+    }
+
+    .field-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+
+    .field-head label {
+      margin-bottom: 0;
+    }
+
+    .link-btn {
+      background: none;
+      border: none;
+      padding: 0;
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--red);
+      cursor: pointer;
+      transition: color 0.15s ease;
+    }
+
+    .link-btn:hover {
+      color: var(--red-hover);
+      text-decoration: underline;
+    }
+
+    .input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .input-icon {
+      position: absolute;
+      left: 13px;
+      color: var(--muted);
+      pointer-events: none;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    input {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 14px 10px 41px;
+      font-size: 0.94rem;
+      font-family: inherit;
+      background: var(--surface-soft);
+      border: 1px solid var(--border-strong);
+      border-radius: 11px;
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+    }
+
+    input.has-toggle {
+      padding-right: 44px;
+    }
+
+    input:focus {
+      background: var(--surface);
+      border-color: var(--red);
+      box-shadow: 0 0 0 3px rgba(217, 30, 42, 0.14);
+    }
+
+    .eye-btn {
+      position: absolute;
+      right: 6px;
+      width: 34px;
+      height: 34px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+
+    .eye-btn:hover {
+      background: rgba(17, 19, 24, 0.06);
+      color: var(--dark);
+    }
+
+    .btn-primary {
+      width: 100%;
+      min-height: 45px;
+      padding: 11px 16px;
+      margin-top: 4px;
+      border: 1px solid var(--red);
+      border-radius: 11px;
+      background: linear-gradient(180deg, var(--red-bright) 0%, var(--red) 100%);
+      color: #ffffff;
+      font-family: 'Prompt', 'IBM Plex Sans Thai', sans-serif;
+      font-size: 0.96rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: 0 6px 18px -4px rgba(217, 30, 42, 0.48);
+      transition: transform 0.14s ease, box-shadow 0.16s ease, background 0.16s ease;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: linear-gradient(180deg, #ff334b 0%, var(--red-hover) 100%);
+      box-shadow: 0 8px 22px -4px rgba(217, 30, 42, 0.58);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary:active:not(:disabled) {
+      transform: scale(0.99);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.6;
+      cursor: wait;
+      transform: none;
+    }
+
+    .btn-outline {
+      width: 100%;
+      min-height: 42px;
+      padding: 9px 14px;
+      margin-top: 10px;
+      border: 1px solid var(--border-strong);
+      border-radius: 11px;
+      background: var(--surface);
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      transition: all 0.15s ease;
+    }
+
+    .btn-outline:hover {
+      background: var(--surface-soft);
+      color: var(--dark);
+      border-color: #aeb6c4;
+    }
+
+    .card-footer {
       text-align: center;
-      margin-top: 16px;
-      font-size: 0.88rem;
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
     }
-    .back a { color: #2563eb; text-decoration: none; font-weight: 600; }
+
+    .footer-note {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .screen-link {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      color: var(--red);
+      text-decoration: none;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+
+    .screen-link:hover {
+      color: var(--red-hover);
+      text-decoration: underline;
+    }
   </style>
 </head>
 <body>
   <div class="card">
-    <div class="header">
-      <img src="/icon.svg" alt="AdScreen" />
-      <h1>เข้าสู่ระบบจัดการโฆษณา</h1>
-      <p>ใส่ชื่อผู้ใช้และรหัสผ่านเพื่อควบคุมหน้าจอ</p>
+    <div class="card-top">
+      <div class="emblem">
+        <img src="/icon.svg?v=3" alt="AdScreen" />
+      </div>
+      <div class="brand-tag">AD<span>SCREEN</span> CONTROL</div>
+      <h1 id="headerTitle">เข้าสู่ระบบผู้ดูแล</h1>
+      <p id="headerSub">สำหรับผู้ดูแลระบบที่ได้รับสิทธิ์เท่านั้น</p>
     </div>
-    <div id="errBox" class="error"></div>
-    <form id="loginForm">
-      <div class="field">
-        <label for="username">ชื่อผู้ใช้</label>
-        <input id="username" name="username" type="text" autocomplete="username" value="admin" required />
+
+    <div class="card-body">
+      <div id="errBox" class="alert alert-error hidden" role="alert"></div>
+      <div id="okBox" class="alert alert-success hidden" role="status"></div>
+
+      <!-- PANEL 1: LOGIN (No Sign-Up!) -->
+      <div id="loginPanel" class="panel">
+        <form id="loginForm">
+          <div class="field">
+            <label for="username">ชื่อผู้ใช้</label>
+            <div class="input-wrap">
+              <span class="input-icon">
+                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              </span>
+              <input id="username" name="username" type="text" autocomplete="username" value="admin" placeholder="กรอกชื่อผู้ใช้" required />
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="field-head">
+              <label for="password">รหัสผ่าน</label>
+              <button id="btnGoForgot" type="button" class="link-btn">ลืมรหัสผ่าน?</button>
+            </div>
+            <div class="input-wrap">
+              <span class="input-icon">
+                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              </span>
+              <input id="password" name="password" type="password" class="has-toggle" autocomplete="current-password" placeholder="กรอกรหัสผ่าน" required />
+              <button type="button" class="eye-btn" data-toggle-pw="password" aria-label="แสดงหรือซ่อนรหัสผ่าน"></button>
+            </div>
+          </div>
+
+          <button id="submitBtn" type="submit" class="btn-primary">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+            <span>เข้าสู่ระบบ</span>
+          </button>
+        </form>
       </div>
-      <div class="field">
-        <label for="password">รหัสผ่าน</label>
-        <input id="password" name="password" type="password" autocomplete="current-password" placeholder="กรอกรหัสผ่าน" required />
+
+      <!-- PANEL 2: FORGOT PASSWORD / RESET WITH RECOVERY KEY -->
+      <div id="resetPanel" class="panel hidden">
+        <div class="info-banner">
+          <b>ตั้งรหัสผ่านใหม่กรณีลืมรหัสผ่าน:</b> กรอกชื่อผู้ใช้และ <b>รหัสกู้คืนฉุกเฉิน (Recovery Key)</b> ที่บันทึกไว้ เพื่อกำหนดรหัสผ่านใหม่ได้ทันที
+        </div>
+
+        <form id="resetForm">
+          <div class="field">
+            <label for="resetUsername">ชื่อผู้ใช้</label>
+            <div class="input-wrap">
+              <span class="input-icon">
+                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              </span>
+              <input id="resetUsername" type="text" autocomplete="username" value="admin" placeholder="ชื่อผู้ใช้ผู้ดูแล" required />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="resetRecoveryKey">รหัสกู้คืนฉุกเฉิน (Recovery Key)</label>
+            <div class="input-wrap">
+              <span class="input-icon">
+                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+              </span>
+              <input id="resetRecoveryKey" type="password" class="has-toggle" autocomplete="off" placeholder="เช่น ADS-XXXX-XXXX-XXXX" required />
+              <button type="button" class="eye-btn" data-toggle-pw="resetRecoveryKey" aria-label="แสดงหรือซ่อนรหัสกู้คืน"></button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="resetNewPassword">รหัสผ่านใหม่ (อย่างน้อย 6 ตัวอักษร)</label>
+            <div class="input-wrap">
+              <span class="input-icon">
+                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              </span>
+              <input id="resetNewPassword" type="password" class="has-toggle" autocomplete="new-password" minlength="6" maxlength="128" placeholder="กรอกรหัสผ่านใหม่" required />
+              <button type="button" class="eye-btn" data-toggle-pw="resetNewPassword" aria-label="แสดงหรือซ่อนรหัสผ่านใหม่"></button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="resetConfirmPassword">ยืนยันรหัสผ่านใหม่</label>
+            <div class="input-wrap">
+              <span class="input-icon">
+                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+              </span>
+              <input id="resetConfirmPassword" type="password" class="has-toggle" autocomplete="new-password" minlength="6" maxlength="128" placeholder="กรอกรหัสผ่านใหม่อีกครั้ง" required />
+              <button type="button" class="eye-btn" data-toggle-pw="resetConfirmPassword" aria-label="แสดงหรือซ่อนยืนยันรหัสผ่าน"></button>
+            </div>
+          </div>
+
+          <button id="resetSubmitBtn" type="submit" class="btn-primary">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>บันทึกรหัสผ่านใหม่</span>
+          </button>
+
+          <button id="btnBackLogin" type="button" class="btn-outline">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+            <span>กลับไปหน้าเข้าสู่ระบบ</span>
+          </button>
+        </form>
       </div>
-      <button id="submitBtn" type="submit">เข้าสู่ระบบ</button>
-    </form>
-    <div class="back">
-      <a href="/screen">เปิดเป็นหน้าจอฉายโฆษณา →</a>
+
+      <div class="card-footer">
+        <div class="footer-note">ระบบปิดการสมัครสมาชิก • เฉพาะบัญชีผู้ดูแลระบบ</div>
+        <a href="/screen" class="screen-link">เปิดเป็นหน้าจอฉายโฆษณา →</a>
+      </div>
     </div>
   </div>
-  <script>
-    const form = document.getElementById('loginForm');
-    const errBox = document.getElementById('errBox');
-    const submitBtn = document.getElementById('submitBtn');
 
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      errBox.style.display = 'none';
-      submitBtn.disabled = true;
-      submitBtn.textContent = 'กำลังเข้าสู่ระบบ...';
-      try {
-        const res = await fetch('/api/auth/login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            username: document.getElementById('username').value.trim(),
-            password: document.getElementById('password').value
-          })
+  <script>
+    (() => {
+      'use strict';
+
+      const EYE_OPEN = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+      const EYE_OFF = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+
+      const headerTitle = document.getElementById('headerTitle');
+      const headerSub = document.getElementById('headerSub');
+      const errBox = document.getElementById('errBox');
+      const okBox = document.getElementById('okBox');
+
+      const loginPanel = document.getElementById('loginPanel');
+      const resetPanel = document.getElementById('resetPanel');
+      const loginForm = document.getElementById('loginForm');
+      const resetForm = document.getElementById('resetForm');
+
+      const usernameEl = document.getElementById('username');
+      const passwordEl = document.getElementById('password');
+      const submitBtn = document.getElementById('submitBtn');
+
+      const resetUsernameEl = document.getElementById('resetUsername');
+      const resetRecoveryKeyEl = document.getElementById('resetRecoveryKey');
+      const resetNewPasswordEl = document.getElementById('resetNewPassword');
+      const resetConfirmPasswordEl = document.getElementById('resetConfirmPassword');
+      const resetSubmitBtn = document.getElementById('resetSubmitBtn');
+
+      const btnGoForgot = document.getElementById('btnGoForgot');
+      const btnBackLogin = document.getElementById('btnBackLogin');
+
+      // Initialize password visibility toggles
+      document.querySelectorAll('[data-toggle-pw]').forEach((btn) => {
+        btn.innerHTML = EYE_OPEN;
+        btn.addEventListener('click', () => {
+          const input = document.getElementById(btn.dataset.togglePw);
+          if (!input) return;
+          const show = input.type === 'password';
+          input.type = show ? 'text' : 'password';
+          btn.innerHTML = show ? EYE_OFF : EYE_OPEN;
         });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || 'เข้าสู่ระบบไม่สำเร็จ');
-        window.location.href = '/admin';
-      } catch (err) {
-        errBox.textContent = err.message;
-        errBox.style.display = 'block';
-        submitBtn.disabled = false;
-        submitBtn.textContent = 'เข้าสู่ระบบ';
+      });
+
+      function clearAlerts() {
+        errBox.classList.add('hidden');
+        errBox.textContent = '';
+        okBox.classList.add('hidden');
+        okBox.textContent = '';
       }
-    });
+
+      function showError(msg) {
+        okBox.classList.add('hidden');
+        errBox.textContent = msg;
+        errBox.classList.remove('hidden');
+      }
+
+      function showSuccess(msg) {
+        errBox.classList.add('hidden');
+        okBox.textContent = msg;
+        okBox.classList.remove('hidden');
+      }
+
+      function showMode(mode) {
+        clearAlerts();
+        if (mode === 'reset') {
+          loginPanel.classList.add('hidden');
+          resetPanel.classList.remove('hidden');
+          headerTitle.textContent = 'ตั้งรหัสผ่านใหม่';
+          headerSub.textContent = 'ยืนยันด้วยรหัสกู้คืนฉุกเฉิน (Recovery Key)';
+          resetUsernameEl.value = usernameEl.value.trim() || 'admin';
+          resetRecoveryKeyEl.focus();
+        } else {
+          resetPanel.classList.add('hidden');
+          loginPanel.classList.remove('hidden');
+          headerTitle.textContent = 'เข้าสู่ระบบผู้ดูแล';
+          headerSub.textContent = 'สำหรับผู้ดูแลระบบที่ได้รับสิทธิ์เท่านั้น';
+          passwordEl.focus();
+        }
+      }
+
+      btnGoForgot.addEventListener('click', () => showMode('reset'));
+      btnBackLogin.addEventListener('click', () => showMode('login'));
+
+      // Friendly notice after logout
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('loggedout') === '1') {
+        showSuccess('ออกจากระบบเรียบร้อยแล้ว');
+      }
+
+      // Login Submit
+      loginForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        clearAlerts();
+        submitBtn.disabled = true;
+        const originalHtml = submitBtn.innerHTML;
+        submitBtn.textContent = 'กำลังตรวจสอบ...';
+
+        try {
+          const res = await fetch('/api/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              username: usernameEl.value.trim(),
+              password: passwordEl.value
+            })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || 'เข้าสู่ระบบไม่สำเร็จ');
+          window.location.href = '/admin';
+        } catch (err) {
+          showError(err.message);
+          submitBtn.disabled = false;
+          submitBtn.innerHTML = originalHtml;
+        }
+      });
+
+      // Forgot Password Reset Submit
+      resetForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        clearAlerts();
+
+        const username = resetUsernameEl.value.trim();
+        const recoveryKey = resetRecoveryKeyEl.value.trim();
+        const newPassword = resetNewPasswordEl.value;
+        const confirmPassword = resetConfirmPasswordEl.value;
+
+        if (newPassword.length < 6) {
+          return showError('รหัสผ่านใหม่ต้องมีอย่างน้อย 6 ตัวอักษร');
+        }
+        if (newPassword !== confirmPassword) {
+          return showError('ยืนยันรหัสผ่านใหม่ไม่ตรงกัน กรุณาตรวจสอบอีกครั้ง');
+        }
+
+        resetSubmitBtn.disabled = true;
+        const originalHtml = resetSubmitBtn.innerHTML;
+        resetSubmitBtn.textContent = 'กำลังบันทึกรหัสผ่านใหม่...';
+
+        try {
+          const res = await fetch('/api/auth/forgot-password', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, recoveryKey, newPassword })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || 'ไม่สามารถตั้งรหัสผ่านใหม่ได้');
+
+          resetForm.reset();
+          usernameEl.value = data.username || username;
+          passwordEl.value = '';
+          showMode('login');
+          showSuccess('ตั้งรหัสผ่านใหม่เรียบร้อยแล้ว กรุณาเข้าสู่ระบบด้วยรหัสผ่านใหม่ครับ');
+        } catch (err) {
+          showError(err.message);
+        } finally {
+          resetSubmitBtn.disabled = false;
+          resetSubmitBtn.innerHTML = originalHtml;
+        }
+      });
+    })();
   </script>
 </body>
 </html>

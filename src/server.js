@@ -194,7 +194,7 @@ app.post('/api/auth/login', (req, res) => {
   }
 
   clearLoginAttempts(ip);
-  createSessionCookie(res, req, username, store.state.auth.sessionSecret);
+  createSessionCookie(res, req, username, store.state.auth.sessionSecret, store.state.auth.updatedAt);
   res.json({ ok: true, username });
 });
 
@@ -220,16 +220,83 @@ app.post('/api/auth/change-password', requireAdminApi(store), (req, res) => {
   if (!verifyPassword(currentPassword, store.state.auth.passwordHash)) {
     return res.status(400).json({ error: 'รหัสผ่านปัจจุบันไม่ถูกต้อง' });
   }
-  if (newPassword.length < 6) {
-    return res.status(400).json({ error: 'รหัสผ่านใหม่ต้องมีอย่างน้อย 6 ตัวอักษร' });
+  if (newPassword.length < 6 || newPassword.length > 128) {
+    return res.status(400).json({ error: 'รหัสผ่านใหม่ต้องมี 6–128 ตัวอักษร' });
   }
 
   store.state.auth.passwordHash = hashPassword(newPassword);
-  store.state.auth.updatedAt = Date.now();
+  store.state.auth.updatedAt = Math.max(Date.now(), (store.state.auth.updatedAt || 0) + 1);
   store.saveNow();
 
-  createSessionCookie(res, req, store.state.auth.username, store.state.auth.sessionSecret);
+  createSessionCookie(res, req, store.state.auth.username, store.state.auth.sessionSecret, store.state.auth.updatedAt);
   res.json({ ok: true });
+});
+
+app.post('/api/auth/forgot-password', (req, res) => {
+  const ip = getClientIp(req);
+  const rate = checkLoginRateLimit(ip);
+  if (!rate.allowed) {
+    return res.status(429).json({
+      error: `ลองหลายครั้งเกินไป กรุณารออีก ${rate.retryAfterSec} วินาที`
+    });
+  }
+
+  const username = String(req.body?.username || '').trim();
+  const recoveryKey = String(req.body?.recoveryKey || '').trim();
+  const newPassword = String(req.body?.newPassword || '');
+
+  if (!username || !recoveryKey) {
+    return res.status(400).json({ error: 'กรุณากรอกชื่อผู้ใช้และรหัสกู้คืน (Recovery Key)' });
+  }
+  if (newPassword.length < 6 || newPassword.length > 128) {
+    return res.status(400).json({ error: 'รหัสผ่านใหม่ต้องมีอย่างน้อย 6 ตัวอักษร' });
+  }
+
+  const storedRecoveryHash = store.state.auth.recoveryKeyHash || '';
+  if (!storedRecoveryHash) {
+    return res.status(400).json({ error: 'ยังไม่ได้ตั้งค่ารหัสกู้คืนในเซิร์ฟเวอร์' });
+  }
+
+  // Always run scrypt verify to keep timing uniform
+  const keyValid = verifyPassword(recoveryKey, storedRecoveryHash);
+  const userValid = username === store.state.auth.username;
+
+  if (!userValid || !keyValid) {
+    recordFailedLogin(ip);
+    return res.status(401).json({ error: 'ชื่อผู้ใช้หรือรหัสกู้คืน (Recovery Key) ไม่ถูกต้อง' });
+  }
+
+  clearLoginAttempts(ip);
+  store.state.auth.passwordHash = hashPassword(newPassword);
+  store.state.auth.updatedAt = Math.max(Date.now(), (store.state.auth.updatedAt || 0) + 1);
+  store.saveNow();
+  clearSessionCookie(res);
+
+  res.json({ ok: true, username: store.state.auth.username });
+});
+
+app.post('/api/auth/recovery-key', requireAdminApi(store), (req, res) => {
+  const currentPassword = String(req.body?.currentPassword || '');
+  const newRecoveryKey = String(req.body?.newRecoveryKey || '').trim();
+
+  if (!verifyPassword(currentPassword, store.state.auth.passwordHash)) {
+    return res.status(400).json({ error: 'รหัสผ่านปัจจุบันไม่ถูกต้อง' });
+  }
+  if (newRecoveryKey.length < 6 || newRecoveryKey.length > 64) {
+    return res.status(400).json({ error: 'รหัสกู้คืนต้องมี 6–64 ตัวอักษร' });
+  }
+
+  store.state.auth.recoveryKeyHash = hashPassword(newRecoveryKey);
+  store.state.auth.recoveryKeySource = 'custom';
+  store.state.auth.recoveryKeyUpdatedAt = Date.now();
+  store.saveNow();
+
+  res.json({
+    ok: true,
+    recoveryKeyConfigured: true,
+    recoveryKeySource: 'custom',
+    recoveryKeyUpdatedAt: store.state.auth.recoveryKeyUpdatedAt
+  });
 });
 
 // ============================================================
@@ -242,6 +309,12 @@ app.get('/api/admin/bootstrap', adminGuard, (_req, res) => {
     serverTime: Date.now(),
     maxUploadMb: MAX_UPLOAD_MB,
     authDisabled: isAuthDisabled(),
+    authInfo: {
+      username: store.state.auth.username,
+      recoveryKeyConfigured: Boolean(store.state.auth.recoveryKeyHash),
+      recoveryKeySource: store.state.auth.recoveryKeySource || 'env',
+      recoveryKeyUpdatedAt: store.state.auth.recoveryKeyUpdatedAt || null
+    },
     settings: store.state.settings,
     groups: store.state.groups.map((g) => syncEngine._buildAdminGroupView(g)),
     screens: syncEngine.listScreens()
