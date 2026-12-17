@@ -1,0 +1,285 @@
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(__dirname, '..', 'data'));
+const UPLOADS_DIR = path.resolve(process.env.UPLOADS_DIR || path.join(__dirname, '..', 'uploads'));
+const STATE_FILE = path.join(DATA_DIR, 'state.json');
+
+function ensureDirs() {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+}
+
+function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
+  const derived = crypto.scryptSync(String(password), salt, 64).toString('hex');
+  return `${salt}:${derived}`;
+}
+
+function verifyPassword(password, storedHash) {
+  if (!storedHash || !storedHash.includes(':')) return false;
+  const [salt, keyHex] = storedHash.split(':');
+  const derived = crypto.scryptSync(String(password), salt, 64);
+  const storedBuf = Buffer.from(keyHex, 'hex');
+  if (derived.length !== storedBuf.length) return false;
+  return crypto.timingSafeEqual(derived, storedBuf);
+}
+
+function createDefaultState() {
+  const now = Date.now();
+  const initialUsername = (process.env.ADMIN_USER || 'admin').trim();
+  const initialPassword = process.env.ADMIN_PASSWORD || 'admin1234';
+  const sessionSecret = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+
+  return {
+    version: 2,
+    auth: {
+      username: initialUsername,
+      passwordHash: hashPassword(initialPassword),
+      sessionSecret,
+      updatedAt: now
+    },
+    settings: {
+      siteTitle: process.env.SITE_TITLE || 'ระบบจัดการหน้าจอโฆษณา',
+      screenAccessKey: (process.env.SCREEN_ACCESS_KEY || '').trim()
+    },
+    groups: [
+      {
+        id: 'default',
+        name: 'โฆษณาหลัก (ออกทุกสาขา)',
+        isGlobal: true,
+        includeGlobal: true,
+        mode: 'playing', // 'playing' | 'paused'
+        currentIndex: 0,
+        itemStartedAt: now,
+        transition: 'fade', // 'fade' | 'none'
+        fitMode: 'contain', // 'contain' | 'cover'
+        showClock: false,
+        muted: true,
+        tickerEnabled: false,
+        tickerText: '',
+        tickerSpeedSec: 22,
+        items: [
+          {
+            id: crypto.randomUUID(),
+            type: 'announcement',
+            title: 'ยินดีต้อนรับสู่ระบบหน้าจอโฆษณา',
+            subtitle: 'อัปโหลดโฆษณาหลักเพื่อฉายออกทุกสาขา หรือเพิ่มสาขาเพื่ออัปโหลดโฆษณาเฉพาะสาขาได้ทันที',
+            bgTheme: 'ocean',
+            durationSec: 12,
+            enabled: true,
+            createdAt: now
+          }
+        ],
+        createdAt: now,
+        updatedAt: now
+      }
+    ],
+    screens: {}
+  };
+}
+
+class Store {
+  constructor() {
+    ensureDirs();
+    this.state = this._load();
+    this._saveTimer = null;
+  }
+
+  _load() {
+    if (!fs.existsSync(STATE_FILE)) {
+      const initial = createDefaultState();
+      this._writeAtomic(initial);
+      return initial;
+    }
+
+    try {
+      const raw = fs.readFileSync(STATE_FILE, 'utf8');
+      const parsed = JSON.parse(raw);
+      return this._normalize(parsed);
+    } catch (err) {
+      console.error('[Store] Failed to parse state.json, backing up corrupted file:', err.message);
+      const backupPath = `${STATE_FILE}.corrupt.${Date.now()}`;
+      try {
+        fs.copyFileSync(STATE_FILE, backupPath);
+      } catch (_) {}
+      const initial = createDefaultState();
+      this._writeAtomic(initial);
+      return initial;
+    }
+  }
+
+  _normalize(parsed) {
+    const def = createDefaultState();
+    const state = {
+      version: 2,
+      auth: { ...def.auth, ...(parsed.auth || {}) },
+      settings: { ...def.settings, ...(parsed.settings || {}) },
+      groups: Array.isArray(parsed.groups) && parsed.groups.length > 0 ? parsed.groups : def.groups,
+      screens: parsed.screens && typeof parsed.screens === 'object' ? parsed.screens : {}
+    };
+
+    if (process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 16) {
+      state.auth.sessionSecret = process.env.SESSION_SECRET;
+    }
+
+    for (const g of state.groups) {
+      g.isGlobal = g.id === 'default';
+      if (g.isGlobal && g.name === 'ทุกหน้าจอหลัก (Main Group)') {
+        g.name = 'โฆษณาหลัก (ออกทุกสาขา)';
+      }
+      g.includeGlobal = g.isGlobal ? true : g.includeGlobal !== false;
+      g.mode = g.mode === 'paused' ? 'paused' : 'playing';
+      g.currentIndex = Number.isInteger(g.currentIndex) && g.currentIndex >= 0 ? g.currentIndex : 0;
+      g.itemStartedAt = Number.isFinite(g.itemStartedAt) ? g.itemStartedAt : Date.now();
+      g.transition = g.transition === 'none' ? 'none' : 'fade';
+      g.fitMode = g.fitMode === 'cover' ? 'cover' : 'contain';
+      g.showClock = Boolean(g.showClock);
+      g.muted = g.muted !== false;
+      g.tickerEnabled = Boolean(g.tickerEnabled);
+      g.tickerText = typeof g.tickerText === 'string' ? g.tickerText : '';
+      g.tickerSpeedSec = Number.isFinite(g.tickerSpeedSec) ? Math.max(8, Math.min(90, g.tickerSpeedSec)) : 22;
+      g.items = Array.isArray(g.items) ? g.items : [];
+    }
+
+    return state;
+  }
+
+  _writeAtomic(data) {
+    ensureDirs();
+    const tmpFile = `${STATE_FILE}.${process.pid}.${Date.now()}.tmp`;
+    fs.writeFileSync(tmpFile, JSON.stringify(data, null, 2), 'utf8');
+    fs.renameSync(tmpFile, STATE_FILE);
+  }
+
+  saveNow() {
+    if (this._saveTimer) {
+      clearTimeout(this._saveTimer);
+      this._saveTimer = null;
+    }
+    try {
+      this._writeAtomic(this.state);
+    } catch (err) {
+      console.error('[Store] Save failed:', err);
+    }
+  }
+
+  saveSoon(delayMs = 250) {
+    if (this._saveTimer) clearTimeout(this._saveTimer);
+    this._saveTimer = setTimeout(() => {
+      this._saveTimer = null;
+      this.saveNow();
+    }, delayMs);
+  }
+
+  getGroup(groupId) {
+    return this.state.groups.find((g) => g.id === groupId) || null;
+  }
+
+  getGlobalGroup() {
+    return this.getGroup('default') || this.state.groups[0] || null;
+  }
+
+  getOwnEnabledItems(group) {
+    if (!group || !Array.isArray(group.items)) return [];
+    return group.items.filter((item) => item.enabled !== false);
+  }
+
+  /**
+   * Returns the effective playable playlist for a group:
+   * - For 'default' (Main): its own enabled items (scope = 'global')
+   * - For any branch: if includeGlobal !== false, merges Main enabled items + Branch enabled items
+   */
+  getEffectiveEnabledItems(group) {
+    if (!group) return [];
+    if (group.id === 'default') {
+      return this.getOwnEnabledItems(group).map((it) => ({ ...it, _scope: 'global' }));
+    }
+
+    const branchItems = this.getOwnEnabledItems(group).map((it) => ({ ...it, _scope: 'branch' }));
+    if (group.includeGlobal === false) {
+      return branchItems;
+    }
+
+    const globalGroup = this.getGlobalGroup();
+    const globalItems =
+      globalGroup && globalGroup.id !== group.id
+        ? this.getOwnEnabledItems(globalGroup).map((it) => ({ ...it, _scope: 'global' }))
+        : [];
+
+    return [...globalItems, ...branchItems];
+  }
+
+  // Backward-compatible alias
+  getEnabledItems(group) {
+    return this.getEffectiveEnabledItems(group);
+  }
+
+  getSafeGroupPayload(group) {
+    const enabledItems = this.getEffectiveEnabledItems(group);
+    const safeIndex = enabledItems.length > 0 ? group.currentIndex % enabledItems.length : 0;
+
+    // Inherit main ticker if branch hasn't set its own ticker and includes global content
+    const globalGroup = this.getGlobalGroup();
+    let tickerEnabled = group.tickerEnabled;
+    let tickerText = group.tickerText;
+    let tickerSpeedSec = group.tickerSpeedSec;
+
+    if (
+      group.id !== 'default' &&
+      group.includeGlobal !== false &&
+      !tickerEnabled &&
+      globalGroup &&
+      globalGroup.tickerEnabled &&
+      globalGroup.tickerText
+    ) {
+      tickerEnabled = true;
+      tickerText = globalGroup.tickerText;
+      tickerSpeedSec = globalGroup.tickerSpeedSec;
+    }
+
+    return {
+      id: group.id,
+      name: group.name,
+      isGlobal: group.id === 'default',
+      includeGlobal: group.id === 'default' ? true : group.includeGlobal !== false,
+      mode: group.mode,
+      currentIndex: safeIndex,
+      itemStartedAt: group.itemStartedAt,
+      transition: group.transition,
+      fitMode: group.fitMode,
+      showClock: group.showClock,
+      muted: group.muted,
+      tickerEnabled,
+      tickerText,
+      tickerSpeedSec,
+      items: enabledItems,
+      updatedAt: group.updatedAt
+    };
+  }
+
+  deleteUploadFileIfUnused(filename) {
+    if (!filename) return;
+    const base = path.basename(filename);
+    const stillUsed = this.state.groups.some((g) =>
+      g.items.some((item) => item.filename === base)
+    );
+    if (stillUsed) return;
+    const fullPath = path.join(UPLOADS_DIR, base);
+    if (fs.existsSync(fullPath)) {
+      fs.unlink(fullPath, (err) => {
+        if (err) console.warn('[Store] Failed to unlink file:', base, err.message);
+      });
+    }
+  }
+}
+
+module.exports = {
+  Store,
+  DATA_DIR,
+  UPLOADS_DIR,
+  hashPassword,
+  verifyPassword
+};

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="AdScreen" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#000000" />
+  <title>AdScreen Player</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="apple-touch-icon" href="/icon.svg" />
+  <link rel="stylesheet" href="/screen.css?v=2" />
+</head>
+<body>
+  <div id="stage" class="stage fit-contain">
+    <div id="emptyState" class="empty-state">
+      <img src="/icon.svg" alt="AdScreen" class="empty-logo" />
+      <h1 id="emptyTitle">กำลังเชื่อมต่อระบบหน้าจอโฆษณา...</h1>
+      <p id="emptySub">โปรดรอสักครู่ หรืออัปโหลดสื่อโฆษณาจากหน้า Admin</p>
+    </div>
+  </div>
+
+  <!-- Optional Corner Clock -->
+  <div id="clockBadge" class="clock-badge hidden">00:00</div>
+
+  <!-- Optional Bottom Ticker -->
+  <div id="tickerBar" class="ticker-bar hidden">
+    <div id="tickerTrack" class="ticker-track"></div>
+  </div>
+
+  <!-- Subtle offline indicator (only visible when disconnected) -->
+  <div id="offlineDot" class="offline-dot hidden" title="ขาดการเชื่อมต่อเซิร์ฟเวอร์ — กำลังเล่นโหมดออฟไลน์">
+    <span class="dot"></span> ออฟไลน์ (กำลังเชื่อมต่อใหม่...)
+  </div>
+
+  <!-- Shown only when browser autoplay policy forces mute on PC/iPad -->
+  <button id="audioPrompt" type="button" class="audio-prompt hidden">
+    🔇 แตะหรือคลิกที่นี่เพื่อเปิดเสียงวิดีโอ
+  </button>
+
+  <!-- Tap-to-reveal Floating Toolbar (auto hides after 4.5s) -->
+  <div id="hud" class="hud hidden">
+    <div class="hud-info">
+      <span id="hudStatusDot" class="status-dot"></span>
+      <span id="hudName">หน้าจอโฆษณา</span>
+      <span id="hudGroup" class="hud-tag">default</span>
+    </div>
+    <div class="hud-actions">
+      <button id="btnAudio" type="button" class="hud-btn">🔇 เปิดเสียง</button>
+      <button id="btnFullscreen" type="button" class="hud-btn">⛶ เต็มจอ</button>
+      <button id="btnRename" type="button" class="hud-btn">✏️ ตั้งชื่อจอ</button>
+      <button id="btnReload" type="button" class="hud-btn">↻ รีเฟรช</button>
+    </div>
+  </div>
+
+  <!-- Screen Access Key Modal (shown only if server requires Screen Key) -->
+  <div id="keyOverlay" class="key-overlay hidden">
+    <form id="keyForm" class="key-card">
+      <h2>ต้องใส่รหัสเชื่อมต่อหน้าจอ</h2>
+      <p>ผู้ดูแลระบบเปิดใช้งานรหัสป้องกันหน้าจอ (Screen Key) กรุณากรอกรหัสเพื่อเชื่อมต่อ</p>
+      <input id="keyInput" type="password" placeholder="กรอก Screen Key" required />
+      <div id="keyErr" class="key-err hidden"></div>
+      <button type="submit">เชื่อมต่อหน้าจอ</button>
+    </form>
+  </div>
+
+  <script src="/screen.js?v=5"></script>
+</body>
+</html>

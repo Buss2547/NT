@@ -1,0 +1,26 @@
+# Secrets & runtime environment
+.env
+.env.*
+!.env.example
+
+# Runtime state, uploaded media, and backups
+data/
+uploads/
+backups/
+
+# Dependencies & logs
+node_modules/
+npm-debug.log*
+*.log
+
+# Android TV build artifacts & signing keystore
+android-tv-app/build/
+android-tv-app/dist/
+android-tv-app/*.jks
+android-tv-app/*.keystore
+
+# OS / IDE junk
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

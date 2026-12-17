@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#ffffff" />
+  <title>จัดการหน้าจอโฆษณา | AdScreen</title>
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="apple-touch-icon" href="/icon.svg" />
+  <link rel="stylesheet" href="/admin.css?v=6" />
+</head>
+<body>
+  <!-- Clean Top Header -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <img src="/icon.svg" alt="AdScreen" class="brand-icon" />
+        <div class="brand-text">
+          <h1 id="siteTitleEl">จัดการหน้าจอโฆษณา</h1>
+          <div class="conn-line">
+            <span id="wsDot" class="dot"></span>
+            <span id="wsText">กำลังเชื่อมต่อ...</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="btnOpenShare" type="button" class="btn btn-primary-soft">🔗 ลิงก์เปิดบนจอ</button>
+        <button id="btnOpenSettings" type="button" class="btn btn-outline">⚙️ ตั้งค่า</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Branch Switcher Bar: Main (All Branches) + Individual Branches + Add Branch -->
+    <div class="branch-bar">
+      <div id="branchPills" class="branch-pills"></div>
+      <button id="btnQuickAddBranch" type="button" class="btn btn-primary-soft btn-sm btn-add-branch">＋ เพิ่ม / จัดการสาขา</button>
+    </div>
+
+    <!-- Simple 2-Tab Navigation -->
+    <nav class="mode-switch" role="tablist">
+      <button type="button" class="mode-btn active" data-view="ads">
+        🎬 โฆษณา <span id="badgeAdsCount" class="count-pill">0</span>
+      </button>
+      <button type="button" class="mode-btn" data-view="screens">
+        📺 หน้าจอที่เชื่อมต่อ <span id="badgeScreensCount" class="count-pill">0</span>
+      </button>
+    </nav>
+
+    <!-- ===================================================== -->
+    <!-- VIEW 1: ADS & LIVE CONTROL                            -->
+    <!-- ===================================================== -->
+    <section id="view-ads" class="view active">
+      <!-- Compact Live Now Playing Card -->
+      <div class="card live-card">
+        <div class="live-preview" id="npThumb">
+          <span class="live-empty-icon">📺</span>
+        </div>
+
+        <div class="live-center">
+          <div class="live-top-row">
+            <span id="npBadge" class="status-badge live">● กำลังฉาย</span>
+            <span id="npScopeTag" class="scope-tag hidden">โฆษณาหลัก</span>
+            <span id="npSlidePos" class="muted small">สไลด์ 0 / 0</span>
+          </div>
+          <h2 id="npTitle" class="live-title">ยังไม่มีโฆษณาในคิว</h2>
+          <div class="progress-track">
+            <div id="npProgressBar" class="progress-fill"></div>
+          </div>
+          <div class="live-sub-row">
+            <span id="npOnlineText" class="muted small">หน้าจอออนไลน์ 0 จอ</span>
+            <span id="npTimeText" class="muted small tabular">0 / 0 วิ</span>
+          </div>
+        </div>
+
+        <div class="live-controls">
+          <button id="btnPrev" type="button" class="icon-btn" title="ย้อนกลับ">⏮</button>
+          <button id="btnPlayPause" type="button" class="btn btn-primary btn-play">⏸ หยุด</button>
+          <button id="btnNext" type="button" class="icon-btn" title="ถัดไป">⏭</button>
+          <button id="btnResync" type="button" class="btn btn-outline btn-sm" title="ซิงค์เวลาให้ตรงกัน">🔄 ซิงค์</button>
+        </div>
+      </div>
+
+      <!-- Playlist & Instant Upload Area -->
+      <div id="playlistDropArea" class="card playlist-section">
+        <div class="section-header">
+          <div>
+            <div class="section-title-row">
+              <h2 id="playlistHeading">🌐 โฆษณาหลัก (แสดงออกทุกสาขา)</h2>
+              <div id="branchHeaderTools" class="branch-header-tools hidden">
+                <button id="btnRenameThisBranch" type="button" class="btn btn-outline btn-sm">✏️ เปลี่ยนชื่อ</button>
+                <button id="btnDeleteThisBranch" type="button" class="btn btn-danger-soft btn-sm">🗑 ลบสาขา</button>
+              </div>
+            </div>
+            <p id="playlistSubtitle" class="muted small">รูปภาพและวิดีโอในหน้านี้จะแสดงออกทุกสาขาอัตโนมัติ</p>
+          </div>
+          <div class="section-actions">
+            <input id="quickFileInput" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" class="hidden" />
+            <button id="btnAddMedia" type="button" class="btn btn-primary">＋ เพิ่มรูป / วิดีโอ</button>
+            <button id="btnOpenSpecial" type="button" class="btn btn-outline">＋ ป้ายข้อความ</button>
+          </div>
+        </div>
+
+        <!-- Hybrid Mode Switcher (shown ONLY when viewing a specific branch) -->
+        <div id="branchHybridBar" class="hybrid-mode-bar hidden">
+          <div class="hybrid-mode-info">
+            <span class="hybrid-mode-label">โหมดการฉายของสาขานี้</span>
+            <span id="hybridModeHint" class="muted small">ฉายโฆษณาหลักร่วมกับโฆษณาของสาขานี้</span>
+          </div>
+          <div class="hybrid-segment" role="group" aria-label="เลือกโหมดการฉายของสาขา">
+            <button id="btnModeHybrid" type="button" class="hybrid-btn active">🌐 ไฮบริด (หลัก + สาขานี้)</button>
+            <button id="btnModeBranchOnly" type="button" class="hybrid-btn">🏪 เฉพาะสาขานี้เท่านั้น</button>
+          </div>
+        </div>
+
+        <!-- Upload Progress Banner -->
+        <div id="uploadBanner" class="upload-banner hidden">
+          <div class="upload-banner-top">
+            <span id="uploadBannerText">กำลังอัปโหลด...</span>
+            <span id="uploadBannerPct" class="tabular">0%</span>
+          </div>
+          <div class="progress-track">
+            <div id="uploadBannerBar" class="progress-fill"></div>
+          </div>
+        </div>
+
+        <!-- Visual Media Cards Grid -->
+        <div id="playlistGrid" class="media-grid"></div>
+      </div>
+
+      <!-- Inherited Main Ads Box (shown ONLY when viewing a specific branch!) -->
+      <div id="inheritedGlobalCard" class="card global-inherit-card hidden">
+        <div class="inherit-header">
+          <div>
+            <h3 id="inheritHeading">🌐 โฆษณาหลักที่ฉายร่วมในสาขานี้ (0 รายการ)</h3>
+            <p class="muted small">โฆษณาหลักจะเล่นวนร่วมกับโฆษณาของสาขานี้โดยอัตโนมัติ</p>
+          </div>
+          <div class="inherit-actions">
+            <button id="btnGoToGlobal" type="button" class="btn btn-primary-soft btn-sm">จัดการโฆษณาหลัก →</button>
+          </div>
+        </div>
+        <div id="inheritedList" class="inherit-strip"></div>
+      </div>
+    </section>
+
+    <!-- ===================================================== -->
+    <!-- VIEW 2: CONNECTED SCREENS                             -->
+    <!-- ===================================================== -->
+    <section id="view-screens" class="view">
+      <div class="card">
+        <div class="section-header">
+          <div>
+            <h2>หน้าจอที่เชื่อมต่ออยู่</h2>
+            <p id="screensSummary" class="muted small">ออนไลน์ 0 จอ จากทั้งหมด 0 จอ</p>
+          </div>
+          <div class="section-actions">
+            <button id="btnReloadAll" type="button" class="btn btn-outline">↻ รีเฟรชทุกจอ</button>
+            <button id="btnShareFromScreens" type="button" class="btn btn-primary">🔗 ดูลิงก์เชื่อมจอ</button>
+          </div>
+        </div>
+        <div id="screensList" class="screens-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===================================================== -->
+  <!-- MODAL 1: SHARE SCREEN LINK (TV / iPad / PC)           -->
+  <!-- ===================================================== -->
+  <div id="shareModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>🔗 ลิงก์สำหรับเปิดบนทีวี / iPad / คอม</h3>
+        <button type="button" class="close-btn" data-close="shareModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label for="shareBranchSelect">เลือกลิงก์สำหรับสาขา</label>
+          <select id="shareBranchSelect"></select>
+        </div>
+        <p id="shareDesc" class="muted small" style="margin-bottom: 10px;">นำลิงก์นี้ไปเปิดบนเบราว์เซอร์ของทีวี, iPad หรือคอมของสาขานั้น</p>
+        <div class="copy-box">
+          <input id="screenUrlInput" type="text" readonly />
+          <button id="btnCopyUrl" type="button" class="btn btn-primary">คัดลอก</button>
+        </div>
+        <div style="margin-top: 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+          <a id="openPreviewBtn" href="/screen" target="_blank" class="btn btn-outline">📺 เปิดหน้าจอนี้</a>
+          <a href="/downloads/AdScreen-TV.apk" download="AdScreen-TV.apk" class="btn btn-primary-soft">📥 โหลด APK กล่อง TV</a>
+        </div>
+        <div class="tip-box">
+          <div><b>📺 กล่อง Android TV:</b> โหลดติดตั้งไฟล์ <b>AdScreen-TV.apk</b> (จากปุ่มด้านบน หรือเปิดลิงก์ <code>/downloads/AdScreen-TV.apk</code> บนแอป Downloader ในกล่อง TV)</div>
+          <div><b>📱 บน iPad:</b> เปิดลิงก์ด้านบนใน Safari → กดแชร์ → เลือก <b>"เพิ่มไปยังหน้าจอโฮม"</b> เพื่อฉายเต็มจอ</div>
+          <div><b>💻 บนคอม (1 หรือหลายจอ):</b> เปิดลิงก์ใน Chrome/Edge แล้วกด <b>F11</b> เพื่อเต็มจอ (หากต่อหลายจอมอนิเตอร์ สามารถเปิดหลายหน้าต่างในเบราว์เซอร์เดียวกันและลากไปแต่ละจอได้ทันที)</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================== -->
+  <!-- MODAL 2: ADD ANNOUNCEMENT OR WEBPAGE                  -->
+  <!-- ===================================================== -->
+  <div id="specialModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="specialModalTitle">📢 เพิ่มป้ายข้อความ / หน้าเว็บ</h3>
+        <button type="button" class="close-btn" data-close="specialModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="pill-tabs">
+          <button type="button" class="pill-tab active" data-sp="announcement">ป้ายข้อความประกาศ</button>
+          <button type="button" class="pill-tab" data-sp="webpage">หน้าเว็บ (URL)</button>
+        </div>
+
+        <form id="announcementForm" class="sp-panel active">
+          <div id="annPreviewBox" class="ann-mini-preview theme-ocean">
+            <div id="annPrevTitle">ตัวอย่างหัวข้อประกาศ</div>
+            <div id="annPrevSub">ข้อความรายละเอียดเพิ่มเติม</div>
+          </div>
+          <div class="field">
+            <label for="annTitle">หัวข้อประกาศ</label>
+            <input id="annTitle" type="text" placeholder="เช่น โปรโมชันลดราคา 50% วันนี้วันเดียว!" maxlength="140" required />
+          </div>
+          <div class="field">
+            <label for="annSubtitle">รายละเอียดเพิ่มเติม (ไม่บังคับ)</label>
+            <textarea id="annSubtitle" rows="2" placeholder="เช่น สอบถามได้ที่เคาน์เตอร์ทุกสาขา" maxlength="400"></textarea>
+          </div>
+          <div class="row-2">
+            <div class="field">
+              <label>สีพื้นหลัง</label>
+              <div id="themePicker" class="theme-picker">
+                <button type="button" class="swatch theme-ocean active" data-theme="ocean"></button>
+                <button type="button" class="swatch theme-sunset" data-theme="sunset"></button>
+                <button type="button" class="swatch theme-emerald" data-theme="emerald"></button>
+                <button type="button" class="swatch theme-royal" data-theme="royal"></button>
+                <button type="button" class="swatch theme-crimson" data-theme="crimson"></button>
+                <button type="button" class="swatch theme-dark" data-theme="dark"></button>
+              </div>
+            </div>
+            <div class="field field-narrow">
+              <label for="annDuration">เวลาฉาย (วิ)</label>
+              <input id="annDuration" type="number" min="3" max="3600" value="12" required />
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary btn-block">เพิ่มป้ายข้อความ</button>
+        </form>
+
+        <form id="webpageForm" class="sp-panel">
+          <div class="field">
+            <label for="webTitle">ชื่อรายการ</label>
+            <input id="webTitle" type="text" placeholder="เช่น หน้าเมนูสินค้า" maxlength="100" required />
+          </div>
+          <div class="field">
+            <label for="webUrl">ลิงก์เว็บไซต์</label>
+            <input id="webUrl" type="url" placeholder="https://example.com" required />
+          </div>
+          <div class="field field-narrow">
+            <label for="webDuration">เวลาฉาย (วินาที)</label>
+            <input id="webDuration" type="number" min="5" max="3600" value="20" required />
+          </div>
+          <button type="submit" class="btn btn-primary btn-block">เพิ่มหน้าเว็บเข้าคิว</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================== -->
+  <!-- MODAL 3: EDIT PLAYLIST ITEM                           -->
+  <!-- ===================================================== -->
+  <div id="editItemModal" class="modal-backdrop hidden">
+    <div class="modal-card modal-sm">
+      <div class="modal-head">
+        <h3>✏️ แก้ไขรายการ</h3>
+        <button type="button" class="close-btn" data-close="editItemModal">✕</button>
+      </div>
+      <form id="editItemForm" class="modal-body">
+        <input id="editItemId" type="hidden" />
+        <div class="field">
+          <label for="editItemTitle">ชื่อรายการ</label>
+          <input id="editItemTitle" type="text" maxlength="140" required />
+        </div>
+        <div class="field">
+          <label for="editItemDuration">เวลาที่แสดงบนหน้าจอ (วินาที)</label>
+          <input id="editItemDuration" type="number" min="2" max="3600" required />
+        </div>
+        <label class="switch-row" style="margin-bottom: 18px;">
+          <input id="editItemEnabled" type="checkbox" />
+          <span>เปิดใช้งานรายการนี้ในคิว</span>
+        </label>
+        <div class="modal-footer-row">
+          <button type="button" class="btn btn-outline" data-close="editItemModal">ยกเลิก</button>
+          <button type="submit" class="btn btn-primary">บันทึก</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================== -->
+  <!-- MODAL 4: SETTINGS                                     -->
+  <!-- ===================================================== -->
+  <div id="settingsModal" class="modal-backdrop hidden">
+    <div class="modal-card modal-lg">
+      <div class="modal-head">
+        <h3>⚙️ ตั้งค่าระบบ</h3>
+        <button type="button" class="close-btn" data-close="settingsModal">✕</button>
+      </div>
+      <div class="modal-body settings-scroll">
+        <!-- 1. Ticker & Display -->
+        <form id="displaySettingsForm" class="settings-block">
+          <h4 id="displaySettingsTitle">📢 ข้อความตัววิ่ง &amp; รูปแบบการแสดงผล</h4>
+          <label class="switch-row">
+            <input id="cfgTickerEnabled" type="checkbox" />
+            <span>เปิดข้อความตัววิ่งด้านล่างจอ</span>
+          </label>
+          <div class="field" style="margin-top: 10px;">
+            <input id="cfgTickerText" type="text" maxlength="500" placeholder="พิมพ์ข้อความตัววิ่ง เช่น ยินดีต้อนรับ • โปรโมชันพิเศษวันนี้ลด 30%" />
+          </div>
+          <div class="row-2">
+            <div class="field">
+              <label for="cfgFitMode">การจัดสัดส่วนภาพ</label>
+              <select id="cfgFitMode">
+                <option value="contain">พอดีหน้าจอ (ไม่ตัดขอบภาพ)</option>
+                <option value="cover">ขยายเต็มจอ (ครอปให้เต็มขอบ)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="cfgTransition">การเปลี่ยนสไลด์</label>
+              <select id="cfgTransition">
+                <option value="fade">จางนุ่มนวล</option>
+                <option value="none">เปลี่ยนทันที</option>
+              </select>
+            </div>
+          </div>
+          <div class="checks-inline">
+            <label class="switch-row">
+              <input id="cfgShowClock" type="checkbox" />
+              <span>แสดงนาฬิกามุมขวาบน</span>
+            </label>
+            <label class="switch-row">
+              <input id="cfgMuted" type="checkbox" />
+              <span>ปิดเสียงวิดีโอเริ่มต้น (แนะนำสำหรับ iPad/ทีวี)</span>
+            </label>
+          </div>
+          <div class="field" style="margin-top: 10px;">
+            <label for="cfgTickerSpeed">ความเร็วตัววิ่ง (<span id="cfgTickerSpeedVal">22</span> วิ/รอบ)</label>
+            <input id="cfgTickerSpeed" type="range" min="8" max="60" value="22" />
+          </div>
+          <button type="submit" class="btn btn-primary">บันทึกการแสดงผล</button>
+        </form>
+
+        <!-- 2. Site Title & Screen Access Key -->
+        <form id="systemSettingsForm" class="settings-block">
+          <h4>🔒 ชื่อระบบ &amp; รหัสป้องกันหน้าจอ</h4>
+          <div class="row-2">
+            <div class="field">
+              <label for="sysSiteTitle">ชื่อระบบด้านบน</label>
+              <input id="sysSiteTitle" type="text" maxlength="80" />
+            </div>
+            <div class="field">
+              <label for="sysScreenKey">รหัสเข้าดูหน้าจอ (เว้นว่างได้)</label>
+              <input id="sysScreenKey" type="text" maxlength="64" placeholder="ตั้งไว้กันคนนอกเปิดดูจอ" />
+            </div>
+          </div>
+          <button type="submit" class="btn btn-outline">บันทึกชื่อและรหัสหน้าจอ</button>
+        </form>
+
+        <!-- 3. Change Password & Logout -->
+        <form id="passwordForm" class="settings-block">
+          <h4>🔑 เปลี่ยนรหัสผ่านผู้ดูแล</h4>
+          <div class="row-3">
+            <input id="pwCurrent" type="password" placeholder="รหัสปัจจุบัน" required />
+            <input id="pwNew" type="password" placeholder="รหัสใหม่ (6+ ตัว)" minlength="6" required />
+            <input id="pwConfirm" type="password" placeholder="ยืนยันรหัสใหม่" minlength="6" required />
+          </div>
+          <div class="settings-bottom-row">
+            <button type="submit" class="btn btn-outline">เปลี่ยนรหัสผ่าน</button>
+            <button id="logoutBtn" type="button" class="btn btn-danger-soft">ออกจากระบบ</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================== -->
+  <!-- MODAL 5: ADD & MANAGE BRANCHES                        -->
+  <!-- ===================================================== -->
+  <div id="branchModal" class="modal-backdrop hidden">
+    <div class="modal-card modal-lg">
+      <div class="modal-head">
+        <h3>🏪 เพิ่มและจัดการสาขา</h3>
+        <button type="button" class="close-btn" data-close="branchModal">✕</button>
+      </div>
+      <div class="modal-body settings-scroll">
+        <form id="addBranchForm" class="settings-block">
+          <h4>＋ เพิ่มสาขาใหม่</h4>
+          <div class="add-branch-row">
+            <input id="newBranchName" type="text" maxlength="60" placeholder="กรอกชื่อสาขา เช่น สาขาสยาม, จอหน้าร้าน, จอชั้น 2" required />
+            <button id="btnSubmitNewBranch" type="submit" class="btn btn-primary">＋ สร้างสาขา</button>
+          </div>
+        </form>
+
+        <div class="settings-block">
+          <h4>📋 สาขาทั้งหมดที่มีอยู่ (<span id="branchManageCount">0</span>)</h4>
+          <div id="branchManageList" class="branch-manage-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================== -->
+  <!-- MODAL 6: RENAME (BRANCH OR SCREEN)                    -->
+  <!-- ===================================================== -->
+  <div id="renameModal" class="modal-backdrop hidden">
+    <div class="modal-card modal-sm">
+      <div class="modal-head">
+        <h3 id="renameModalTitle">✏️ เปลี่ยนชื่อ</h3>
+        <button type="button" class="close-btn" data-close="renameModal">✕</button>
+      </div>
+      <form id="renameModalForm" class="modal-body">
+        <div class="field">
+          <label id="renameModalLabel" for="renameModalInput">ชื่อใหม่</label>
+          <input id="renameModalInput" type="text" maxlength="60" placeholder="กรอกชื่อใหม่" required />
+        </div>
+        <div class="modal-footer-row">
+          <button type="button" class="btn btn-outline" data-close="renameModal">ยกเลิก</button>
+          <button id="btnSubmitRename" type="submit" class="btn btn-primary">บันทึก</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================== -->
+  <!-- MODAL 7: CONFIRM ACTION                               -->
+  <!-- ===================================================== -->
+  <div id="confirmModal" class="modal-backdrop hidden">
+    <div class="modal-card modal-sm">
+      <div class="modal-head">
+        <h3 id="confirmModalTitle">ยืนยันการดำเนินการ</h3>
+        <button type="button" class="close-btn" data-close="confirmModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="confirmNoticeBox" class="danger-notice">
+          <div id="confirmTitle" class="danger-notice-title">ยืนยันการดำเนินการ?</div>
+          <p id="confirmDesc" class="muted small"></p>
+        </div>
+        <div class="modal-footer-row" style="margin-top: 16px;">
+          <button type="button" class="btn btn-outline" data-close="confirmModal">ยกเลิก</button>
+          <button id="btnConfirmAction" type="button" class="btn btn-danger">ยืนยัน</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastContainer" class="toast-container"></div>
+
+  <script src="/admin.js?v=8"></script>
+</body>
+</html>

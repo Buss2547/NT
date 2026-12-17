@@ -1,0 +1,1621 @@
+(() => {
+  'use strict';
+
+  // --- App State ---
+  let groups = [];
+  let screens = [];
+  let settings = { siteTitle: 'จัดการหน้าจอโฆษณา', screenAccessKey: '' };
+  let selectedGroupId = localStorage.getItem('ad_admin_group_id') || 'default';
+  let serverClockOffset = 0;
+  let adminWs = null;
+  let selectedTheme = 'ocean';
+  let lastPreviewKey = '';
+
+  // --- DOM ---
+  const siteTitleEl = document.getElementById('siteTitleEl');
+  const wsDot = document.getElementById('wsDot');
+  const wsText = document.getElementById('wsText');
+  const branchPills = document.getElementById('branchPills');
+  const btnQuickAddBranch = document.getElementById('btnQuickAddBranch');
+  const badgeAdsCount = document.getElementById('badgeAdsCount');
+  const badgeScreensCount = document.getElementById('badgeScreensCount');
+
+  const npThumb = document.getElementById('npThumb');
+  const npBadge = document.getElementById('npBadge');
+  const npScopeTag = document.getElementById('npScopeTag');
+  const npSlidePos = document.getElementById('npSlidePos');
+  const npTitle = document.getElementById('npTitle');
+  const npProgressBar = document.getElementById('npProgressBar');
+  const npOnlineText = document.getElementById('npOnlineText');
+  const npTimeText = document.getElementById('npTimeText');
+  const btnPrev = document.getElementById('btnPrev');
+  const btnPlayPause = document.getElementById('btnPlayPause');
+  const btnNext = document.getElementById('btnNext');
+  const btnResync = document.getElementById('btnResync');
+
+  const playlistDropArea = document.getElementById('playlistDropArea');
+  const playlistHeading = document.getElementById('playlistHeading');
+  const playlistSubtitle = document.getElementById('playlistSubtitle');
+  const branchHeaderTools = document.getElementById('branchHeaderTools');
+  const btnRenameThisBranch = document.getElementById('btnRenameThisBranch');
+  const btnDeleteThisBranch = document.getElementById('btnDeleteThisBranch');
+  const quickFileInput = document.getElementById('quickFileInput');
+  const btnAddMedia = document.getElementById('btnAddMedia');
+  const btnOpenSpecial = document.getElementById('btnOpenSpecial');
+  const uploadBanner = document.getElementById('uploadBanner');
+  const uploadBannerText = document.getElementById('uploadBannerText');
+  const uploadBannerPct = document.getElementById('uploadBannerPct');
+  const uploadBannerBar = document.getElementById('uploadBannerBar');
+  const playlistGrid = document.getElementById('playlistGrid');
+
+  const branchHybridBar = document.getElementById('branchHybridBar');
+  const hybridModeHint = document.getElementById('hybridModeHint');
+  const btnModeHybrid = document.getElementById('btnModeHybrid');
+  const btnModeBranchOnly = document.getElementById('btnModeBranchOnly');
+  const inheritedGlobalCard = document.getElementById('inheritedGlobalCard');
+  const inheritHeading = document.getElementById('inheritHeading');
+  const btnGoToGlobal = document.getElementById('btnGoToGlobal');
+  const inheritedList = document.getElementById('inheritedList');
+
+  const screensSummary = document.getElementById('screensSummary');
+  const screensList = document.getElementById('screensList');
+  const btnReloadAll = document.getElementById('btnReloadAll');
+
+  // Share Modal
+  const btnOpenShare = document.getElementById('btnOpenShare');
+  const btnShareFromScreens = document.getElementById('btnShareFromScreens');
+  const shareBranchSelect = document.getElementById('shareBranchSelect');
+  const shareDesc = document.getElementById('shareDesc');
+  const screenUrlInput = document.getElementById('screenUrlInput');
+  const btnCopyUrl = document.getElementById('btnCopyUrl');
+  const openPreviewBtn = document.getElementById('openPreviewBtn');
+
+  // Special Modal
+  const specialModalTitle = document.getElementById('specialModalTitle');
+  const announcementForm = document.getElementById('announcementForm');
+  const annPreviewBox = document.getElementById('annPreviewBox');
+  const annPrevTitle = document.getElementById('annPrevTitle');
+  const annPrevSub = document.getElementById('annPrevSub');
+  const annTitle = document.getElementById('annTitle');
+  const annSubtitle = document.getElementById('annSubtitle');
+  const annDuration = document.getElementById('annDuration');
+  const themePicker = document.getElementById('themePicker');
+  const webpageForm = document.getElementById('webpageForm');
+  const webTitle = document.getElementById('webTitle');
+  const webUrl = document.getElementById('webUrl');
+  const webDuration = document.getElementById('webDuration');
+
+  // Edit Item Modal
+  const editItemForm = document.getElementById('editItemForm');
+  const editItemId = document.getElementById('editItemId');
+  const editItemTitle = document.getElementById('editItemTitle');
+  const editItemDuration = document.getElementById('editItemDuration');
+  const editItemEnabled = document.getElementById('editItemEnabled');
+
+  // Branch Management & Reusable Modals
+  const addBranchForm = document.getElementById('addBranchForm');
+  const newBranchName = document.getElementById('newBranchName');
+  const btnSubmitNewBranch = document.getElementById('btnSubmitNewBranch');
+  const branchManageCount = document.getElementById('branchManageCount');
+  const branchManageList = document.getElementById('branchManageList');
+  const renameModalTitle = document.getElementById('renameModalTitle');
+  const renameModalLabel = document.getElementById('renameModalLabel');
+  const renameModalForm = document.getElementById('renameModalForm');
+  const renameModalInput = document.getElementById('renameModalInput');
+  const btnSubmitRename = document.getElementById('btnSubmitRename');
+  const confirmModalTitle = document.getElementById('confirmModalTitle');
+  const confirmNoticeBox = document.getElementById('confirmNoticeBox');
+  const confirmTitle = document.getElementById('confirmTitle');
+  const confirmDesc = document.getElementById('confirmDesc');
+  const btnConfirmAction = document.getElementById('btnConfirmAction');
+  let pendingRenameHandler = null;
+  let pendingConfirmHandler = null;
+
+  // Settings Modal
+  const btnOpenSettings = document.getElementById('btnOpenSettings');
+  const displaySettingsTitle = document.getElementById('displaySettingsTitle');
+  const displaySettingsForm = document.getElementById('displaySettingsForm');
+  const cfgTickerEnabled = document.getElementById('cfgTickerEnabled');
+  const cfgTickerText = document.getElementById('cfgTickerText');
+  const cfgTickerSpeed = document.getElementById('cfgTickerSpeed');
+  const cfgTickerSpeedVal = document.getElementById('cfgTickerSpeedVal');
+  const cfgFitMode = document.getElementById('cfgFitMode');
+  const cfgTransition = document.getElementById('cfgTransition');
+  const cfgShowClock = document.getElementById('cfgShowClock');
+  const cfgMuted = document.getElementById('cfgMuted');
+  const systemSettingsForm = document.getElementById('systemSettingsForm');
+  const sysSiteTitle = document.getElementById('sysSiteTitle');
+  const sysScreenKey = document.getElementById('sysScreenKey');
+  const passwordForm = document.getElementById('passwordForm');
+  const logoutBtn = document.getElementById('logoutBtn');
+  const toastContainer = document.getElementById('toastContainer');
+
+  // --- Helpers ---
+  function toast(message, isError = false) {
+    const el = document.createElement('div');
+    el.className = `toast${isError ? ' error' : ''}`;
+    el.textContent = message;
+    toastContainer.appendChild(el);
+    setTimeout(() => el.remove(), 3200);
+  }
+
+  function openModal(id) {
+    document.getElementById(id).classList.remove('hidden');
+  }
+
+  function closeModal(id) {
+    document.getElementById(id).classList.add('hidden');
+  }
+
+  document.querySelectorAll('[data-close]').forEach((btn) => {
+    btn.addEventListener('click', () => closeModal(btn.dataset.close));
+  });
+
+  document.querySelectorAll('.modal-backdrop').forEach((bd) => {
+    bd.addEventListener('click', (e) => {
+      if (e.target === bd) bd.classList.add('hidden');
+    });
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const openModals = Array.from(document.querySelectorAll('.modal-backdrop:not(.hidden)'));
+    if (openModals.length > 0) {
+      openModals[openModals.length - 1].classList.add('hidden');
+    }
+  });
+
+  async function api(url, options = {}) {
+    const hasBody = options.body !== undefined && options.body !== null;
+    const res = await fetch(url, {
+      ...options,
+      headers: {
+        ...(hasBody && !(options.body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}),
+        ...(options.headers || {})
+      }
+    });
+    if (res.status === 401) {
+      window.location.href = '/login';
+      throw new Error('กรุณาเข้าสู่ระบบใหม่');
+    }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `เกิดข้อผิดพลาด (${res.status})`);
+    return data;
+  }
+
+  function getCurrentGroup() {
+    let g = groups.find((x) => x.id === selectedGroupId);
+    if (!g && groups.length > 0) {
+      g = groups[0];
+      selectedGroupId = g.id;
+    }
+    return g || null;
+  }
+
+  function getEffectiveItems(g) {
+    if (!g) return [];
+    if (Array.isArray(g.effectiveItems)) return g.effectiveItems;
+    return (g.items || []).filter((it) => it.enabled !== false);
+  }
+
+  function buildScreenUrl(groupId) {
+    const base = `${window.location.origin}/screen`;
+    const params = new URLSearchParams();
+    if (groupId && groupId !== 'default') params.set('group', groupId);
+    if (settings.screenAccessKey) params.set('key', settings.screenAccessKey);
+    const qs = params.toString();
+    return qs ? `${base}?${qs}` : base;
+  }
+
+  function deviceEmoji(deviceType) {
+    if (deviceType === 'iPad' || deviceType === 'iPhone') return '📱';
+    if (deviceType === 'Android') return '📺';
+    return '💻';
+  }
+
+  function formatAgo(ts) {
+    if (!ts) return 'ออฟไลน์';
+    const sec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+    if (sec < 60) return 'เพิ่งออฟไลน์';
+    if (sec < 3600) return `ออฟไลน์ ${Math.floor(sec / 60)} นาทีที่แล้ว`;
+    return `ออฟไลน์ ${Math.floor(sec / 3600)} ชม.ที่แล้ว`;
+  }
+
+  function countReceivingScreens(group) {
+    if (!group) return 0;
+    if (group.id === 'default') {
+      // Screens on default + screens on any branch that inherits main ads
+      const receivingBranchIds = new Set(
+        groups.filter((g) => g.id === 'default' || g.includeGlobal !== false).map((g) => g.id)
+      );
+      return screens.filter((s) => s.online && receivingBranchIds.has(s.groupId)).length;
+    }
+    return screens.filter((s) => s.online && s.groupId === group.id).length;
+  }
+
+  // --- Mode Switch (2 Simple Views) ---
+  document.querySelectorAll('.mode-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.mode-btn').forEach((b) => b.classList.remove('active'));
+      document.querySelectorAll('.view').forEach((v) => v.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById(`view-${btn.dataset.view}`).classList.add('active');
+    });
+  });
+
+  // Special Modal Sub-tabs
+  document.querySelectorAll('.pill-tab').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.pill-tab').forEach((b) => b.classList.remove('active'));
+      document.querySelectorAll('.sp-panel').forEach((p) => p.classList.remove('active'));
+      btn.classList.add('active');
+      const target = btn.dataset.sp === 'webpage' ? webpageForm : announcementForm;
+      target.classList.add('active');
+    });
+  });
+
+  function updateAnnPreview() {
+    annPreviewBox.className = `ann-mini-preview theme-${selectedTheme}`;
+    annPrevTitle.textContent = annTitle.value.trim() || 'ตัวอย่างหัวข้อประกาศ';
+    annPrevSub.textContent = annSubtitle.value.trim() || 'ข้อความรายละเอียดเพิ่มเติม';
+  }
+  annTitle.addEventListener('input', updateAnnPreview);
+  annSubtitle.addEventListener('input', updateAnnPreview);
+  themePicker.addEventListener('click', (e) => {
+    const btn = e.target.closest('.swatch');
+    if (!btn) return;
+    selectedTheme = btn.dataset.theme;
+    themePicker.querySelectorAll('.swatch').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    updateAnnPreview();
+  });
+
+  cfgTickerSpeed.addEventListener('input', () => {
+    cfgTickerSpeedVal.textContent = cfgTickerSpeed.value;
+  });
+
+  // --- Render Branch Switcher Bar ---
+  function renderBranchBar() {
+    branchPills.innerHTML = '';
+    for (const g of groups) {
+      const isGlobal = g.id === 'default';
+      const isActive = g.id === selectedGroupId;
+
+      if (isGlobal) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `branch-pill is-global${isActive ? ' active' : ''}`;
+
+        const label = document.createElement('span');
+        label.textContent = '🌐 โฆษณาหลัก (ทุกสาขา)';
+        btn.appendChild(label);
+
+        const cnt = document.createElement('span');
+        cnt.className = 'pill-dot';
+        cnt.textContent = String((g.items || []).length);
+        btn.appendChild(cnt);
+
+        btn.addEventListener('click', () => {
+          selectedGroupId = g.id;
+          localStorage.setItem('ad_admin_group_id', selectedGroupId);
+          renderAll(true);
+        });
+
+        branchPills.appendChild(btn);
+      } else {
+        const wrap = document.createElement('div');
+        wrap.className = `branch-pill-wrap${isActive ? ' active' : ''}`;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'branch-pill';
+
+        const label = document.createElement('span');
+        label.textContent = `🏪 ${g.name}`;
+        btn.appendChild(label);
+
+        const cnt = document.createElement('span');
+        cnt.className = 'pill-dot';
+        cnt.textContent = String((g.items || []).length);
+        btn.appendChild(cnt);
+
+        btn.addEventListener('click', () => {
+          selectedGroupId = g.id;
+          localStorage.setItem('ad_admin_group_id', selectedGroupId);
+          renderAll(true);
+        });
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'pill-del-btn';
+        delBtn.textContent = '✕';
+        delBtn.title = `ลบสาขา "${g.name}"`;
+        delBtn.setAttribute('aria-label', `ลบสาขา ${g.name}`);
+        delBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openDeleteBranchModal(g);
+        });
+
+        wrap.appendChild(btn);
+        wrap.appendChild(delBtn);
+        branchPills.appendChild(wrap);
+      }
+    }
+
+    renderBranchManageList();
+
+    // Update Share modal branch selector
+    const prevShareVal = shareBranchSelect.value;
+    shareBranchSelect.innerHTML = '';
+    for (const g of groups) {
+      const opt = document.createElement('option');
+      opt.value = g.id;
+      opt.textContent =
+        g.id === 'default'
+          ? '🌐 โฆษณาหลักอย่างเดียว (default)'
+          : g.includeGlobal !== false
+            ? `🏪 ${g.name} (ไฮบริด: หลัก + สาขานี้)`
+            : `🏪 ${g.name} (เฉพาะสาขานี้)`;
+      shareBranchSelect.appendChild(opt);
+    }
+    const cur = getCurrentGroup();
+    const targetShareId = groups.some((g) => g.id === prevShareVal) ? prevShareVal : (cur ? cur.id : 'default');
+    shareBranchSelect.value = targetShareId;
+    updateShareModalUrl();
+  }
+
+  function renderBranchManageList() {
+    if (!branchManageList) return;
+    if (branchManageCount) branchManageCount.textContent = String(groups.length);
+    branchManageList.innerHTML = '';
+
+    for (const g of groups) {
+      const isGlobal = g.id === 'default';
+      const itemCount = (g.items || []).length;
+      const screenCount = screens.filter((s) => s.groupId === g.id).length;
+      const onlineCount = screens.filter((s) => s.online && s.groupId === g.id).length;
+
+      const row = document.createElement('div');
+      row.className = 'branch-manage-row';
+
+      const info = document.createElement('div');
+      info.className = 'branch-manage-info';
+
+      const nameEl = document.createElement('div');
+      nameEl.className = 'branch-manage-name';
+      nameEl.textContent = isGlobal ? '🌐 โฆษณาหลัก (ออกทุกสาขา)' : `🏪 ${g.name}`;
+
+      const metaEl = document.createElement('div');
+      metaEl.className = 'branch-manage-meta';
+      const modeText = isGlobal
+        ? 'แสดงออกทุกสาขาที่เปิดโหมดไฮบริด'
+        : g.includeGlobal !== false
+          ? 'ไฮบริด (หลัก + สาขานี้)'
+          : 'เฉพาะสาขานี้';
+      metaEl.textContent = `${itemCount} สื่อ • ${onlineCount}/${screenCount} จอออนไลน์ • ${modeText}`;
+
+      info.appendChild(nameEl);
+      info.appendChild(metaEl);
+      row.appendChild(info);
+
+      const actions = document.createElement('div');
+      actions.className = 'branch-manage-actions';
+
+      const btnView = document.createElement('button');
+      btnView.type = 'button';
+      btnView.className = 'btn btn-outline btn-sm';
+      btnView.textContent = 'เปิดดู';
+      btnView.addEventListener('click', () => {
+        selectedGroupId = g.id;
+        localStorage.setItem('ad_admin_group_id', selectedGroupId);
+        closeModal('branchModal');
+        renderAll(true);
+      });
+      actions.appendChild(btnView);
+
+      if (isGlobal) {
+        const tag = document.createElement('span');
+        tag.className = 'branch-default-tag';
+        tag.textContent = 'สาขาหลัก';
+        actions.appendChild(tag);
+      } else {
+        const btnRename = document.createElement('button');
+        btnRename.type = 'button';
+        btnRename.className = 'btn btn-outline btn-sm';
+        btnRename.textContent = '✏️ แก้ชื่อ';
+        btnRename.addEventListener('click', () => openRenameBranchModal(g));
+        actions.appendChild(btnRename);
+
+        const btnDel = document.createElement('button');
+        btnDel.type = 'button';
+        btnDel.className = 'btn btn-danger-soft btn-sm';
+        btnDel.textContent = '🗑 ลบ';
+        btnDel.addEventListener('click', () => openDeleteBranchModal(g));
+        actions.appendChild(btnDel);
+      }
+
+      row.appendChild(actions);
+      branchManageList.appendChild(row);
+    }
+  }
+
+  function updateShareModalUrl() {
+    const id = shareBranchSelect.value || 'default';
+    const g = groups.find((x) => x.id === id);
+    const url = buildScreenUrl(id);
+    screenUrlInput.value = url;
+    openPreviewBtn.href = url;
+    if (g && g.id !== 'default') {
+      shareDesc.textContent =
+        g.includeGlobal !== false
+          ? `หน้าจอที่เปิดลิงก์นี้จะฉายทั้ง "โฆษณาหลัก" และ "โฆษณาของ ${g.name}" อัตโนมัติ (โหมดไฮบริด)`
+          : `หน้าจอที่เปิดลิงก์นี้จะฉายเฉพาะ "โฆษณาของ ${g.name}" เท่านั้น`;
+    } else {
+      shareDesc.textContent = 'หน้าจอที่เปิดลิงก์นี้จะฉายเฉพาะ "โฆษณาหลัก" (เหมาะกับจอส่วนกลาง)';
+    }
+  }
+  shareBranchSelect.addEventListener('change', updateShareModalUrl);
+
+  // --- Render Now Playing ---
+  function renderNowPlaying() {
+    const g = getCurrentGroup();
+    if (!g) return;
+    const effective = getEffectiveItems(g);
+    const onlineCount = countReceivingScreens(g);
+
+    npOnlineText.textContent =
+      g.id === 'default'
+        ? `หน้าจอที่รับโฆษณาหลักออนไลน์ ${onlineCount} จอ`
+        : `หน้าจอของ "${g.name}" ออนไลน์ ${onlineCount} จอ`;
+
+    if (g.mode === 'paused') {
+      npBadge.className = 'status-badge paused';
+      npBadge.textContent = '⏸ หยุดชั่วคราว';
+      btnPlayPause.textContent = '▶ เล่นต่อ';
+    } else {
+      npBadge.className = 'status-badge live';
+      npBadge.textContent = g.id === 'default' ? '● กำลังฉายทุกสาขา' : `● กำลังฉาย (${g.name})`;
+      btnPlayPause.textContent = '⏸ หยุด';
+    }
+
+    if (effective.length === 0) {
+      npTitle.textContent = 'ยังไม่มีโฆษณาในคิว';
+      npSlidePos.textContent = 'สไลด์ 0 / 0';
+      npTimeText.textContent = '0 / 0 วิ';
+      npProgressBar.style.width = '0%';
+      npScopeTag.classList.add('hidden');
+      if (lastPreviewKey !== 'empty') {
+        lastPreviewKey = 'empty';
+        npThumb.className = 'live-preview';
+        npThumb.innerHTML = '<span class="live-empty-icon">📺</span>';
+      }
+      return;
+    }
+
+    const idx = g.currentIndex % effective.length;
+    const active = effective[idx];
+    npTitle.textContent = active.title || '(ไม่มีชื่อ)';
+    npSlidePos.textContent = `สไลด์ ${idx + 1} / ${effective.length}`;
+
+    if (g.id !== 'default') {
+      npScopeTag.classList.remove('hidden');
+      if (active._scope === 'global') {
+        npScopeTag.className = 'scope-tag';
+        npScopeTag.textContent = '🌐 โฆษณาหลัก';
+      } else {
+        npScopeTag.className = 'scope-tag branch';
+        npScopeTag.textContent = `🏪 ${g.name}`;
+      }
+    } else {
+      npScopeTag.classList.add('hidden');
+    }
+
+    const previewKey = `${active.id}|${active.url || ''}|${active.bgTheme || ''}`;
+    if (previewKey !== lastPreviewKey) {
+      lastPreviewKey = previewKey;
+      npThumb.className = 'live-preview';
+      npThumb.innerHTML = '';
+      if (active.type === 'image' && active.url) {
+        const img = document.createElement('img');
+        img.src = active.url;
+        npThumb.appendChild(img);
+      } else if (active.type === 'video' && active.url) {
+        const vid = document.createElement('video');
+        vid.src = active.url;
+        vid.muted = true;
+        vid.preload = 'metadata';
+        npThumb.appendChild(vid);
+      } else if (active.type === 'announcement') {
+        npThumb.classList.add(`theme-${active.bgTheme || 'ocean'}`);
+        const span = document.createElement('span');
+        span.textContent = '📢';
+        span.style.fontSize = '1.8rem';
+        npThumb.appendChild(span);
+      } else {
+        const span = document.createElement('span');
+        span.textContent = '🌐';
+        span.style.fontSize = '1.8rem';
+        npThumb.appendChild(span);
+      }
+    }
+  }
+
+  function tickProgressBar() {
+    const g = getCurrentGroup();
+    if (!g) return;
+    const effective = getEffectiveItems(g);
+    if (effective.length === 0) return;
+
+    const idx = g.currentIndex % effective.length;
+    const active = effective[idx];
+    const totalSec = Math.max(2, Number(active.durationSec) || 10);
+    let elapsedSec =
+      g.mode === 'paused'
+        ? (g.pausedElapsedMs || 0) / 1000
+        : (Date.now() + serverClockOffset - (g.itemStartedAt || Date.now())) / 1000;
+    elapsedSec = Math.max(0, Math.min(totalSec, elapsedSec));
+    npProgressBar.style.width = `${Math.min(100, (elapsedSec / totalSec) * 100).toFixed(1)}%`;
+    npTimeText.textContent = `${Math.floor(elapsedSec)} / ${totalSec} วิ`;
+  }
+  setInterval(tickProgressBar, 250);
+
+  // --- Render Playlist & Inherited Global Box ---
+  function renderPlaylist() {
+    const g = getCurrentGroup();
+    if (!g) return;
+    const isGlobal = g.id === 'default';
+    const items = g.items || [];
+    const effective = getEffectiveItems(g);
+
+    badgeAdsCount.textContent = String(effective.length);
+
+    if (isGlobal) {
+      playlistHeading.textContent = '🌐 โฆษณาหลัก (ออกทุกสาขาอัตโนมัติ)';
+      playlistSubtitle.textContent = 'อัปโหลดรูป/วิดีโอที่นี่เพื่อแสดงออกทุกสาขาพร้อมกัน — กด "ฉายตอนนี้" เพื่อสลับทุกสาขาทันที';
+      btnAddMedia.textContent = '＋ เพิ่มโฆษณาหลัก';
+      branchHeaderTools.classList.add('hidden');
+      branchHybridBar.classList.add('hidden');
+      inheritedGlobalCard.classList.add('hidden');
+    } else {
+      playlistHeading.textContent = `🏪 โฆษณาเฉพาะ "${g.name}"`;
+      playlistSubtitle.textContent = `รูปภาพและวิดีโอในส่วนนี้จะแสดงเฉพาะหน้าจอของ "${g.name}" เท่านั้น`;
+      btnAddMedia.textContent = '＋ เพิ่มสื่อให้สาขานี้';
+      branchHeaderTools.classList.remove('hidden');
+      renderHybridBar(g);
+      renderInheritedGlobalSection(g);
+    }
+
+    playlistGrid.innerHTML = '';
+
+    if (items.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'empty-drop';
+      empty.innerHTML = isGlobal
+        ? '<div class="icon">🌐</div><h3>ยังไม่มีโฆษณาหลัก</h3><p class="muted small">แตะที่นี่เพื่อเลือกรูปภาพหรือวิดีโอที่ต้องการให้ออกทุกสาขา</p>'
+        : `<div class="icon">🏪</div><h3>ยังไม่มีโฆษณาเฉพาะของ "${g.name}"</h3><p class="muted small">แตะที่นี่เพื่อเพิ่มรูป/วิดีโอเฉพาะสาขานี้ (ตอนนี้สาขานี้ยังฉายโฆษณาหลักตามปกติ)</p>`;
+      empty.addEventListener('click', () => quickFileInput.click());
+      playlistGrid.appendChild(empty);
+      return;
+    }
+
+    items.forEach((item, index) => {
+      const isActive = g.activeItemId === item.id && item.enabled !== false;
+      const card = document.createElement('div');
+      card.className = `media-card${isActive ? ' is-active' : ''}${item.enabled === false ? ' is-disabled' : ''}`;
+
+      const thumb = document.createElement('div');
+      thumb.className = 'media-thumb';
+      if (item.type === 'image' && item.url) {
+        const img = document.createElement('img');
+        img.src = item.url;
+        img.alt = item.title || '';
+        img.loading = 'lazy';
+        thumb.appendChild(img);
+      } else if (item.type === 'video' && item.url) {
+        const vid = document.createElement('video');
+        vid.src = item.url;
+        vid.muted = true;
+        vid.preload = 'metadata';
+        thumb.appendChild(vid);
+      } else if (item.type === 'announcement') {
+        thumb.classList.add(`theme-${item.bgTheme || 'ocean'}`);
+        const txt = document.createElement('div');
+        txt.className = 'media-thumb-text';
+        txt.textContent = item.title || 'ป้ายประกาศ';
+        thumb.appendChild(txt);
+      } else {
+        const txt = document.createElement('div');
+        txt.className = 'media-thumb-text';
+        txt.textContent = `🌐 ${item.title || 'หน้าเว็บ'}`;
+        thumb.appendChild(txt);
+      }
+
+      const tl = document.createElement('div');
+      tl.className = 'badge-tl';
+      const numChip = document.createElement('span');
+      numChip.className = 'chip';
+      numChip.textContent = `#${index + 1}`;
+      tl.appendChild(numChip);
+
+      if (isActive) {
+        const liveChip = document.createElement('span');
+        liveChip.className = 'chip chip-live';
+        liveChip.textContent = '● กำลังฉาย';
+        tl.appendChild(liveChip);
+      } else if (item.enabled === false) {
+        const offChip = document.createElement('span');
+        offChip.className = 'chip';
+        offChip.textContent = 'ซ่อนไว้';
+        tl.appendChild(offChip);
+      }
+      thumb.appendChild(tl);
+
+      const tr = document.createElement('div');
+      tr.className = 'badge-tr';
+      const durBtn = document.createElement('button');
+      durBtn.type = 'button';
+      durBtn.className = 'chip chip-btn';
+      durBtn.textContent = `⏱ ${item.durationSec || 10} วิ`;
+      durBtn.title = 'แตะเพื่อแก้เวลาฉาย';
+      durBtn.addEventListener('click', () => openEditItem(item));
+      tr.appendChild(durBtn);
+      thumb.appendChild(tr);
+
+      card.appendChild(thumb);
+
+      const body = document.createElement('div');
+      body.className = 'media-body';
+
+      const title = document.createElement('div');
+      title.className = 'media-title';
+      title.textContent = item.title || '(ไม่มีชื่อ)';
+      body.appendChild(title);
+
+      const actions = document.createElement('div');
+      actions.className = 'media-actions';
+
+      const btnPlay = document.createElement('button');
+      btnPlay.type = 'button';
+      btnPlay.className = `btn btn-sm btn-play-now ${isActive ? 'btn-primary-soft' : 'btn-primary'}`;
+      btnPlay.textContent = isActive
+        ? 'กำลังฉายอยู่'
+        : isGlobal
+          ? '▶ ฉายทุกสาขาตอนนี้'
+          : '▶ ฉายสาขานี้ตอนนี้';
+      btnPlay.disabled = item.enabled === false;
+      btnPlay.addEventListener('click', async () => {
+        try {
+          await api(`/api/admin/groups/${encodeURIComponent(g.id)}/control`, {
+            method: 'POST',
+            body: JSON.stringify({ action: 'jump', itemId: item.id })
+          });
+          toast(
+            isGlobal
+              ? `สลับทุกสาขาไปฉาย "${item.title}" พร้อมกันแล้ว`
+              : `สลับจอของ "${g.name}" ไปฉาย "${item.title}" แล้ว`
+          );
+        } catch (err) {
+          toast(err.message, true);
+        }
+      });
+      actions.appendChild(btnPlay);
+
+      const btnLeft = document.createElement('button');
+      btnLeft.type = 'button';
+      btnLeft.className = 'icon-btn icon-btn-sm';
+      btnLeft.textContent = '◀';
+      btnLeft.title = 'เลื่อนก่อนหน้า';
+      btnLeft.disabled = index === 0;
+      btnLeft.addEventListener('click', () => moveItem(g, index, index - 1));
+      actions.appendChild(btnLeft);
+
+      const btnRight = document.createElement('button');
+      btnRight.type = 'button';
+      btnRight.className = 'icon-btn icon-btn-sm';
+      btnRight.textContent = '▶';
+      btnRight.title = 'เลื่อนถัดไป';
+      btnRight.disabled = index === items.length - 1;
+      btnRight.addEventListener('click', () => moveItem(g, index, index + 1));
+      actions.appendChild(btnRight);
+
+      const btnEdit = document.createElement('button');
+      btnEdit.type = 'button';
+      btnEdit.className = 'icon-btn icon-btn-sm';
+      btnEdit.textContent = '✏️';
+      btnEdit.title = 'แก้ไข';
+      btnEdit.addEventListener('click', () => openEditItem(item));
+      actions.appendChild(btnEdit);
+
+      const btnDel = document.createElement('button');
+      btnDel.type = 'button';
+      btnDel.className = 'icon-btn icon-btn-sm';
+      btnDel.textContent = '🗑';
+      btnDel.title = 'ลบ';
+      btnDel.addEventListener('click', () => {
+        openConfirmModal({
+          modalTitle: '🗑 ยืนยันการลบสื่อโฆษณา',
+          title: `ลบ "${item.title}" ออกจากคิวโฆษณาใช่หรือไม่?`,
+          desc: 'รายการนี้จะถูกลบออกจากคิวและหน้าจอที่กำลังฉายจะอัปเดตทันที',
+          confirmText: '🗑 ยืนยันลบ',
+          danger: true,
+          onConfirm: async () => {
+            await api(`/api/admin/groups/${encodeURIComponent(g.id)}/items/${encodeURIComponent(item.id)}`, {
+              method: 'DELETE'
+            });
+            toast('ลบรายการโฆษณาเรียบร้อยแล้ว');
+          }
+        });
+      });
+      actions.appendChild(btnDel);
+
+      body.appendChild(actions);
+      card.appendChild(body);
+      playlistGrid.appendChild(card);
+    });
+  }
+
+  function renderHybridBar(branchGroup) {
+    branchHybridBar.classList.remove('hidden');
+    const isHybrid = branchGroup.includeGlobal !== false;
+    btnModeHybrid.classList.toggle('active', isHybrid);
+    btnModeBranchOnly.classList.toggle('active', !isHybrid);
+    hybridModeHint.textContent = isHybrid
+      ? 'ฉายโฆษณาหลักสลับกับโฆษณาของสาขานี้อัตโนมัติ (ปรับเปลี่ยนได้ตลอดเวลา)'
+      : `ฉายเฉพาะสื่อของ "${branchGroup.name}" เท่านั้น ไม่ฉายโฆษณาหลักปน`;
+  }
+
+  function renderInheritedGlobalSection(branchGroup) {
+    if (branchGroup.includeGlobal === false) {
+      inheritedGlobalCard.classList.add('hidden');
+      inheritedList.innerHTML = '';
+      return;
+    }
+
+    inheritedGlobalCard.classList.remove('hidden');
+    const globalGroup = groups.find((x) => x.id === 'default');
+    const globalEnabled = globalGroup ? (globalGroup.items || []).filter((it) => it.enabled !== false) : [];
+
+    inheritHeading.textContent = `🌐 โฆษณาหลักที่ฉายร่วมในสาขานี้ (${globalEnabled.length} รายการ)`;
+    inheritedList.innerHTML = '';
+
+    if (globalEnabled.length === 0) {
+      const p = document.createElement('div');
+      p.className = 'muted small';
+      p.textContent = 'ยังไม่มีโฆษณาหลักที่เปิดใช้งานอยู่';
+      inheritedList.appendChild(p);
+      return;
+    }
+
+    for (const item of globalEnabled) {
+      const mini = document.createElement('div');
+      const isPlaying = branchGroup.activeItemId === item.id;
+      mini.className = `inherit-mini${isPlaying ? ' is-active' : ''}`;
+
+      const th = document.createElement('div');
+      th.className = 'inherit-mini-thumb';
+      if (item.type === 'image' && item.url) {
+        const img = document.createElement('img');
+        img.src = item.url;
+        th.appendChild(img);
+      } else if (item.type === 'video' && item.url) {
+        const vid = document.createElement('video');
+        vid.src = item.url;
+        vid.muted = true;
+        vid.preload = 'metadata';
+        th.appendChild(vid);
+      } else if (item.type === 'announcement') {
+        th.classList.add(`theme-${item.bgTheme || 'ocean'}`);
+        th.textContent = '📢';
+      } else {
+        th.textContent = '🌐';
+      }
+      mini.appendChild(th);
+
+      const inf = document.createElement('div');
+      inf.className = 'inherit-mini-info';
+      const t = document.createElement('div');
+      t.className = 'inherit-mini-title';
+      t.textContent = item.title || '(ไม่มีชื่อ)';
+      const s = document.createElement('div');
+      s.className = 'inherit-mini-sub';
+      s.textContent = `${isPlaying ? '● กำลังฉาย • ' : ''}${item.durationSec || 10} วิ`;
+      inf.appendChild(t);
+      inf.appendChild(s);
+      mini.appendChild(inf);
+
+      inheritedList.appendChild(mini);
+    }
+  }
+
+  async function setBranchIncludeGlobal(includeGlobal) {
+    const g = getCurrentGroup();
+    if (!g || g.id === 'default') return;
+    if ((g.includeGlobal !== false) === includeGlobal) return;
+
+    btnModeHybrid.disabled = true;
+    btnModeBranchOnly.disabled = true;
+    try {
+      const data = await api(`/api/admin/groups/${encodeURIComponent(g.id)}`, {
+        method: 'PUT',
+        body: JSON.stringify({ includeGlobal })
+      });
+      if (data.group) {
+        const idx = groups.findIndex((x) => x.id === g.id);
+        if (idx >= 0) groups[idx] = data.group;
+      }
+      renderAll(false);
+      toast(
+        includeGlobal
+          ? `เปลี่ยน "${g.name}" เป็นโหมดไฮบริด (ฉายโฆษณาหลักร่วมด้วย) แล้ว`
+          : `เปลี่ยน "${g.name}" เป็นฉายเฉพาะสื่อของสาขานี้แล้ว`
+      );
+    } catch (err) {
+      toast(err.message, true);
+    } finally {
+      btnModeHybrid.disabled = false;
+      btnModeBranchOnly.disabled = false;
+    }
+  }
+
+  btnModeHybrid.addEventListener('click', () => setBranchIncludeGlobal(true));
+  btnModeBranchOnly.addEventListener('click', () => setBranchIncludeGlobal(false));
+
+  btnGoToGlobal.addEventListener('click', () => {
+    selectedGroupId = 'default';
+    localStorage.setItem('ad_admin_group_id', 'default');
+    renderAll(true);
+  });
+
+  function openEditItem(item) {
+    editItemId.value = item.id;
+    editItemTitle.value = item.title || '';
+    editItemDuration.value = String(item.durationSec || 10);
+    editItemEnabled.checked = item.enabled !== false;
+    openModal('editItemModal');
+  }
+
+  async function moveItem(group, fromIdx, toIdx) {
+    const ids = group.items.map((it) => it.id);
+    const [moved] = ids.splice(fromIdx, 1);
+    ids.splice(toIdx, 0, moved);
+    try {
+      await api(`/api/admin/groups/${encodeURIComponent(group.id)}/reorder`, {
+        method: 'POST',
+        body: JSON.stringify({ itemIds: ids })
+      });
+    } catch (err) {
+      toast(err.message, true);
+    }
+  }
+
+  // --- Render Connected Screens ---
+  function renderScreens() {
+    const onlineCount = screens.filter((s) => s.online).length;
+    badgeScreensCount.textContent = `${onlineCount}`;
+    screensSummary.textContent = `ออนไลน์ ${onlineCount} จอ จากทั้งหมด ${screens.length} จอ`;
+    screensList.innerHTML = '';
+
+    if (screens.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'empty-drop';
+      empty.innerHTML =
+        '<div class="icon">📺</div><h3>ยังไม่มีหน้าจอเชื่อมต่อ</h3><p class="muted small">กดปุ่ม "🔗 ดูลิงก์เชื่อมจอ" แล้วนำลิงก์ของแต่ละสาขาไปเปิดบนทีวีหรือ iPad ได้เลยครับ</p>';
+      empty.addEventListener('click', () => openModal('shareModal'));
+      screensList.appendChild(empty);
+      return;
+    }
+
+    for (const scr of screens) {
+      const row = document.createElement('div');
+      row.className = 'screen-card';
+
+      const info = document.createElement('div');
+      info.className = 'screen-info';
+
+      const icon = document.createElement('div');
+      icon.className = 'screen-icon';
+      icon.textContent = deviceEmoji(scr.deviceType);
+      info.appendChild(icon);
+
+      const textWrap = document.createElement('div');
+      const nameRow = document.createElement('div');
+      nameRow.className = 'screen-name';
+      const dot = document.createElement('span');
+      dot.className = `dot${scr.online ? ' online' : ''}`;
+      nameRow.appendChild(dot);
+      const nameSpan = document.createElement('span');
+      nameSpan.textContent = scr.name || 'หน้าจอโฆษณา';
+      nameRow.appendChild(nameSpan);
+
+      const meta = document.createElement('div');
+      meta.className = 'screen-meta';
+      meta.textContent = `${scr.online ? 'กำลังออนไลน์' : formatAgo(scr.lastSeenAt)} • ${scr.deviceType}`;
+
+      textWrap.appendChild(nameRow);
+      textWrap.appendChild(meta);
+      info.appendChild(textWrap);
+      row.appendChild(info);
+
+      const actions = document.createElement('div');
+      actions.className = 'screen-actions';
+
+      // Always show branch assignment selector so any TV/iPad can be assigned to a branch in 1 click
+      const sel = document.createElement('select');
+      sel.title = 'เลือกสาขาให้หน้าจอนี้';
+      for (const g of groups) {
+        const opt = document.createElement('option');
+        opt.value = g.id;
+        opt.textContent = g.id === 'default' ? '🌐 โฆษณาหลักอย่างเดียว' : `🏪 ${g.name}`;
+        sel.appendChild(opt);
+      }
+      sel.value = scr.groupId;
+      sel.addEventListener('change', async () => {
+        try {
+          await api(`/api/admin/screens/${encodeURIComponent(scr.screenId)}`, {
+            method: 'PUT',
+            body: JSON.stringify({ groupId: sel.value })
+          });
+          const targetName = groups.find((x) => x.id === sel.value)?.name || sel.value;
+          toast(`กำหนด "${scr.name}" ไปที่ "${targetName}" แล้ว`);
+        } catch (err) {
+          toast(err.message, true);
+        }
+      });
+      actions.appendChild(sel);
+
+      const btnRen = document.createElement('button');
+      btnRen.type = 'button';
+      btnRen.className = 'btn btn-outline btn-sm';
+      btnRen.textContent = 'เปลี่ยนชื่อ';
+      btnRen.addEventListener('click', () => {
+        openRenameModal({
+          modalTitle: '✏️ ตั้งชื่อหน้าจอ',
+          label: 'ชื่อหน้าจอ (เช่น TV สาขาสยาม, จอหน้าร้าน)',
+          initialValue: scr.name || '',
+          placeholder: 'กรอกชื่อหน้าจอ',
+          onSubmit: async (nextName) => {
+            await api(`/api/admin/screens/${encodeURIComponent(scr.screenId)}`, {
+              method: 'PUT',
+              body: JSON.stringify({ name: nextName })
+            });
+            toast('บันทึกชื่อหน้าจอแล้ว');
+          }
+        });
+      });
+      actions.appendChild(btnRen);
+
+      const btnRef = document.createElement('button');
+      btnRef.type = 'button';
+      btnRef.className = 'btn btn-outline btn-sm';
+      btnRef.textContent = '↻ รีเฟรช';
+      btnRef.disabled = !scr.online;
+      btnRef.addEventListener('click', async () => {
+        try {
+          await api(`/api/admin/screens/${encodeURIComponent(scr.screenId)}/reload`, { method: 'POST' });
+          toast(`รีเฟรช "${scr.name}" แล้ว`);
+        } catch (err) {
+          toast(err.message, true);
+        }
+      });
+      actions.appendChild(btnRef);
+
+      const btnDel = document.createElement('button');
+      btnDel.type = 'button';
+      btnDel.className = 'btn btn-danger-soft btn-sm';
+      btnDel.textContent = 'ลบ';
+      btnDel.addEventListener('click', () => {
+        openConfirmModal({
+          modalTitle: '🗑 ลบหน้าจอออกจากรายการ',
+          title: `ลบ "${scr.name}" ออกจากรายการใช่หรือไม่?`,
+          desc: 'หากหน้าจอนี้ยังเปิดอยู่ ระบบจะเชื่อมต่อใหม่ให้อัตโนมัติเมื่อหน้าจอรีเฟรช',
+          confirmText: '🗑 ยืนยันลบหน้าจอ',
+          danger: true,
+          onConfirm: async () => {
+            await api(`/api/admin/screens/${encodeURIComponent(scr.screenId)}`, { method: 'DELETE' });
+            toast('ลบหน้าจอออกจากรายการแล้ว');
+          }
+        });
+      });
+      actions.appendChild(btnDel);
+
+      row.appendChild(actions);
+      screensList.appendChild(row);
+    }
+  }
+
+  function populateSettingsForms() {
+    const g = getCurrentGroup();
+    if (g) {
+      displaySettingsTitle.textContent =
+        g.id === 'default'
+          ? '📢 ข้อความตัววิ่ง & รูปแบบการแสดงผล (โฆษณาหลัก — ใช้กับทุกสาขา)'
+          : `📢 ข้อความตัววิ่ง & รูปแบบการแสดงผล (เฉพาะ ${g.name})`;
+      cfgTickerEnabled.checked = Boolean(g.tickerEnabled);
+      cfgTickerText.value = g.tickerText || '';
+      cfgTickerSpeed.value = String(g.tickerSpeedSec || 22);
+      cfgTickerSpeedVal.textContent = String(g.tickerSpeedSec || 22);
+      cfgFitMode.value = g.fitMode || 'contain';
+      cfgTransition.value = g.transition || 'fade';
+      cfgShowClock.checked = Boolean(g.showClock);
+      cfgMuted.checked = g.muted !== false;
+    }
+    siteTitleEl.textContent = settings.siteTitle || 'จัดการหน้าจอโฆษณา';
+    sysSiteTitle.value = settings.siteTitle || '';
+    sysScreenKey.value = settings.screenAccessKey || '';
+  }
+
+  function renderAll(updateForms = false) {
+    renderBranchBar();
+    renderNowPlaying();
+    renderPlaylist();
+    renderScreens();
+    if (updateForms) populateSettingsForms();
+  }
+
+  // --- Reusable Modals: Rename & Confirm ---
+  function openRenameModal({ modalTitle, label, initialValue, placeholder, onSubmit }) {
+    pendingRenameHandler = onSubmit;
+    renameModalTitle.textContent = modalTitle || '✏️ เปลี่ยนชื่อ';
+    renameModalLabel.textContent = label || 'ชื่อใหม่';
+    renameModalInput.value = initialValue || '';
+    renameModalInput.placeholder = placeholder || 'กรอกชื่อใหม่';
+    btnSubmitRename.disabled = false;
+    btnSubmitRename.textContent = 'บันทึก';
+    openModal('renameModal');
+    setTimeout(() => {
+      renameModalInput.focus();
+      renameModalInput.select();
+    }, 50);
+  }
+
+  renameModalForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const nextName = renameModalInput.value.trim();
+    if (!nextName || !pendingRenameHandler) return;
+    btnSubmitRename.disabled = true;
+    btnSubmitRename.textContent = 'กำลังบันทึก...';
+    try {
+      await pendingRenameHandler(nextName);
+      closeModal('renameModal');
+    } catch (err) {
+      toast(err.message, true);
+    } finally {
+      btnSubmitRename.disabled = false;
+      btnSubmitRename.textContent = 'บันทึก';
+    }
+  });
+
+  function openConfirmModal({ modalTitle, title, desc, confirmText, danger = true, onConfirm }) {
+    pendingConfirmHandler = onConfirm;
+    confirmModalTitle.textContent = modalTitle || 'ยืนยันการดำเนินการ';
+    confirmTitle.textContent = title || 'ยืนยันการดำเนินการ?';
+    confirmDesc.textContent = desc || '';
+    confirmNoticeBox.classList.toggle('is-info', !danger);
+    btnConfirmAction.className = `btn ${danger ? 'btn-danger' : 'btn-primary'}`;
+    btnConfirmAction.dataset.defaultText = confirmText || 'ยืนยัน';
+    btnConfirmAction.textContent = confirmText || 'ยืนยัน';
+    btnConfirmAction.disabled = false;
+    openModal('confirmModal');
+  }
+
+  btnConfirmAction.addEventListener('click', async () => {
+    if (!pendingConfirmHandler) return;
+    btnConfirmAction.disabled = true;
+    btnConfirmAction.textContent = 'กำลังดำเนินการ...';
+    try {
+      await pendingConfirmHandler();
+      closeModal('confirmModal');
+    } catch (err) {
+      toast(err.message, true);
+      btnConfirmAction.disabled = false;
+      btnConfirmAction.textContent = btnConfirmAction.dataset.defaultText || 'ยืนยัน';
+    }
+  });
+
+  // --- Branch Modals: Add / Rename / Delete ---
+  function openBranchModal() {
+    addBranchForm.reset();
+    renderBranchManageList();
+    openModal('branchModal');
+    setTimeout(() => newBranchName.focus(), 50);
+  }
+
+  function openRenameBranchModal(group) {
+    if (!group || group.id === 'default') return;
+    openRenameModal({
+      modalTitle: '✏️ เปลี่ยนชื่อสาขา',
+      label: 'ชื่อสาขาใหม่',
+      initialValue: group.name || '',
+      placeholder: 'กรอกชื่อสาขาใหม่',
+      onSubmit: async (nextName) => {
+        const data = await api(`/api/admin/groups/${encodeURIComponent(group.id)}`, {
+          method: 'PUT',
+          body: JSON.stringify({ name: nextName })
+        });
+        if (data.group) {
+          const idx = groups.findIndex((x) => x.id === group.id);
+          if (idx >= 0) groups[idx] = data.group;
+        }
+        renderAll(true);
+        toast(`เปลี่ยนชื่อสาขาเป็น "${nextName}" แล้ว`);
+      }
+    });
+  }
+
+  function openDeleteBranchModal(group) {
+    if (!group || group.id === 'default') return;
+    const itemCount = (group.items || []).length;
+    const assignedScreens = screens.filter((s) => s.groupId === group.id).length;
+    const parts = [];
+    if (itemCount > 0) parts.push(`สื่อเฉพาะสาขานี้ ${itemCount} รายการจะถูกลบออก`);
+    if (assignedScreens > 0) parts.push(`หน้าจอที่เชื่อมอยู่ ${assignedScreens} จอจะกลับไปฉาย "โฆษณาหลัก" อัตโนมัติ`);
+    const desc =
+      parts.length > 0
+        ? parts.join(' และ ')
+        : 'สาขานี้จะถูกลบออกจากระบบทันที (หน้าจอที่เชื่อมอยู่จะกลับไปฉาย "โฆษณาหลัก" อัตโนมัติ)';
+
+    openConfirmModal({
+      modalTitle: '🗑 ยืนยันการลบสาขา',
+      title: `ต้องการลบสาขา "${group.name}" ใช่หรือไม่?`,
+      desc,
+      confirmText: '🗑 ยืนยันลบสาขา',
+      danger: true,
+      onConfirm: async () => {
+        const data = await api(`/api/admin/groups/${encodeURIComponent(group.id)}`, { method: 'DELETE' });
+        if (Array.isArray(data.groups)) {
+          groups = data.groups;
+        } else {
+          groups = groups.filter((x) => x.id !== group.id);
+        }
+        if (selectedGroupId === group.id) {
+          selectedGroupId = 'default';
+          localStorage.setItem('ad_admin_group_id', 'default');
+        }
+        renderAll(true);
+        toast(`ลบสาขา "${group.name}" เรียบร้อยแล้ว`);
+      }
+    });
+  }
+
+  btnQuickAddBranch.addEventListener('click', openBranchModal);
+
+  addBranchForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const name = newBranchName.value.trim();
+    if (!name) return;
+
+    btnSubmitNewBranch.disabled = true;
+    btnSubmitNewBranch.textContent = 'กำลังสร้าง...';
+    try {
+      const data = await api('/api/admin/groups', {
+        method: 'POST',
+        body: JSON.stringify({ name, includeGlobal: true })
+      });
+      if (data.group) {
+        selectedGroupId = data.group.id;
+        localStorage.setItem('ad_admin_group_id', selectedGroupId);
+        if (!groups.some((x) => x.id === data.group.id)) groups.push(data.group);
+        addBranchForm.reset();
+        closeModal('branchModal');
+        renderAll(true);
+        toast(`สร้างสาขา "${data.group.name}" แล้ว — อัปโหลดสื่อหรือปรับโหมดไฮบริดได้ทันที!`);
+      }
+    } catch (err) {
+      toast(err.message, true);
+    } finally {
+      btnSubmitNewBranch.disabled = false;
+      btnSubmitNewBranch.textContent = '＋ สร้างสาขา';
+    }
+  });
+
+  btnRenameThisBranch.addEventListener('click', () => {
+    const g = getCurrentGroup();
+    if (!g || g.id === 'default') return;
+    openRenameBranchModal(g);
+  });
+
+  btnDeleteThisBranch.addEventListener('click', () => {
+    const g = getCurrentGroup();
+    if (!g || g.id === 'default') return;
+    openDeleteBranchModal(g);
+  });
+
+  // --- Instant Single & Multi-File Upload ---
+  function detectDurationSec(file) {
+    return new Promise((resolve) => {
+      if (!file.type || !file.type.startsWith('video/')) return resolve(10);
+      const url = URL.createObjectURL(file);
+      const vid = document.createElement('video');
+      vid.preload = 'metadata';
+      const done = (sec) => {
+        URL.revokeObjectURL(url);
+        resolve(sec);
+      };
+      vid.onloadedmetadata = () => {
+        done(Number.isFinite(vid.duration) && vid.duration > 1 ? Math.ceil(vid.duration) : 30);
+      };
+      vid.onerror = () => done(30);
+      vid.src = url;
+    });
+  }
+
+  function uploadOneFile(groupId, file, durationSec, index, total) {
+    return new Promise((resolve, reject) => {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('title', file.name.replace(/\.[^.]+$/, ''));
+      formData.append('durationSec', String(durationSec));
+
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', `/api/admin/groups/${encodeURIComponent(groupId)}/items/upload`);
+
+      xhr.upload.onprogress = (ev) => {
+        if (ev.lengthComputable) {
+          const pct = Math.round((ev.loaded / ev.total) * 100);
+          uploadBannerText.textContent = `กำลังอัปโหลด (${index + 1}/${total}): ${file.name}`;
+          uploadBannerPct.textContent = `${pct}%`;
+          uploadBannerBar.style.width = `${pct}%`;
+        }
+      };
+
+      xhr.onload = () => {
+        let resp = {};
+        try {
+          resp = JSON.parse(xhr.responseText);
+        } catch (_) {}
+        if (xhr.status >= 200 && xhr.status < 300) resolve(resp);
+        else reject(new Error(resp.error || `อัปโหลด ${file.name} ไม่สำเร็จ`));
+      };
+      xhr.onerror = () => reject(new Error(`เชื่อมต่อล้มเหลวระหว่างอัปโหลด ${file.name}`));
+      xhr.send(formData);
+    });
+  }
+
+  async function handleFilesUpload(fileList) {
+    const g = getCurrentGroup();
+    if (!g || !fileList || fileList.length === 0) return;
+
+    const files = Array.from(fileList);
+    uploadBanner.classList.remove('hidden');
+    btnAddMedia.disabled = true;
+
+    let successCount = 0;
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
+      try {
+        uploadBannerText.textContent = `กำลังเตรียมไฟล์ (${i + 1}/${files.length}): ${f.name}`;
+        uploadBannerPct.textContent = '0%';
+        uploadBannerBar.style.width = '0%';
+        const dur = await detectDurationSec(f);
+        await uploadOneFile(g.id, f, dur, i, files.length);
+        successCount += 1;
+      } catch (err) {
+        toast(err.message, true);
+      }
+    }
+
+    uploadBanner.classList.add('hidden');
+    btnAddMedia.disabled = false;
+    quickFileInput.value = '';
+    if (successCount > 0) {
+      toast(
+        g.id === 'default'
+          ? `เพิ่มโฆษณาหลัก ${successCount} รายการ (ออกทุกสาขาแล้ว)`
+          : `เพิ่มสื่อ ${successCount} รายการให้ "${g.name}" แล้ว`
+      );
+    }
+  }
+
+  btnAddMedia.addEventListener('click', () => quickFileInput.click());
+  quickFileInput.addEventListener('change', () => handleFilesUpload(quickFileInput.files));
+
+  playlistDropArea.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    playlistDropArea.classList.add('dragover');
+  });
+  playlistDropArea.addEventListener('dragleave', () => {
+    playlistDropArea.classList.remove('dragover');
+  });
+  playlistDropArea.addEventListener('drop', (e) => {
+    e.preventDefault();
+    playlistDropArea.classList.remove('dragover');
+    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      handleFilesUpload(e.dataTransfer.files);
+    }
+  });
+
+  // --- Controls ---
+  async function sendControl(action) {
+    const g = getCurrentGroup();
+    if (!g) return;
+    try {
+      await api(`/api/admin/groups/${encodeURIComponent(g.id)}/control`, {
+        method: 'POST',
+        body: JSON.stringify({ action })
+      });
+    } catch (err) {
+      toast(err.message, true);
+    }
+  }
+
+  btnPrev.addEventListener('click', () => sendControl('prev'));
+  btnNext.addEventListener('click', () => sendControl('next'));
+  btnPlayPause.addEventListener('click', () => {
+    const g = getCurrentGroup();
+    if (!g) return;
+    sendControl(g.mode === 'paused' ? 'play' : 'pause');
+  });
+  btnResync.addEventListener('click', async () => {
+    const g = getCurrentGroup();
+    await sendControl('resync');
+    toast(g && g.id === 'default' ? 'ซิงค์ทุกสาขาพร้อมกันแล้ว' : 'ซิงค์เวลาทุกจอในสาขานี้แล้ว');
+  });
+  btnReloadAll.addEventListener('click', () => {
+    openConfirmModal({
+      modalTitle: '↻ รีเฟรชทุกหน้าจอ',
+      title: 'สั่งรีเฟรชหน้าเว็บของทุกจอที่ออนไลน์อยู่ใช่หรือไม่?',
+      desc: 'หน้าจอที่เชื่อมต่ออยู่ทั้งหมดจะโหลดหน้าใหม่และซิงค์เวลาให้ตรงกันทันที',
+      confirmText: '↻ รีเฟรชทุกจอ',
+      danger: false,
+      onConfirm: async () => {
+        await api('/api/admin/groups/default/control', {
+          method: 'POST',
+          body: JSON.stringify({ action: 'reload' })
+        });
+        toast('ส่งคำสั่งรีเฟรชทุกหน้าจอแล้ว');
+      }
+    });
+  });
+
+  // --- Modal Triggers ---
+  function openShareModalForCurrent() {
+    const cur = getCurrentGroup();
+    if (cur) shareBranchSelect.value = cur.id;
+    updateShareModalUrl();
+    openModal('shareModal');
+  }
+
+  btnOpenShare.addEventListener('click', openShareModalForCurrent);
+  btnShareFromScreens.addEventListener('click', openShareModalForCurrent);
+
+  btnOpenSpecial.addEventListener('click', () => {
+    const cur = getCurrentGroup();
+    specialModalTitle.textContent =
+      cur && cur.id !== 'default'
+        ? `📢 เพิ่มป้ายข้อความให้ "${cur.name}"`
+        : '📢 เพิ่มป้ายข้อความหลัก (ออกทุกสาขา)';
+    updateAnnPreview();
+    openModal('specialModal');
+  });
+
+  btnOpenSettings.addEventListener('click', () => {
+    populateSettingsForms();
+    openModal('settingsModal');
+  });
+
+  btnCopyUrl.addEventListener('click', async () => {
+    const url = screenUrlInput.value;
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(url);
+      } else {
+        screenUrlInput.focus();
+        screenUrlInput.select();
+        document.execCommand('copy');
+      }
+      toast('คัดลอกลิงก์แล้ว — นำไปเปิดบนทีวีหรือ iPad ได้เลย!');
+    } catch (_) {
+      toast('คัดลอกไม่สำเร็จ กรุณากดค้างที่ช่องลิงก์เพื่อคัดลอก', true);
+    }
+  });
+
+  // --- Special Content Forms ---
+  announcementForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const g = getCurrentGroup();
+    if (!g) return;
+    try {
+      await api(`/api/admin/groups/${encodeURIComponent(g.id)}/items/special`, {
+        method: 'POST',
+        body: JSON.stringify({
+          type: 'announcement',
+          title: annTitle.value.trim(),
+          subtitle: annSubtitle.value.trim(),
+          bgTheme: selectedTheme,
+          durationSec: Number(annDuration.value) || 12
+        })
+      });
+      announcementForm.reset();
+      annDuration.value = '12';
+      closeModal('specialModal');
+      toast(g.id === 'default' ? 'เพิ่มป้ายข้อความหลักออกทุกสาขาแล้ว' : `เพิ่มป้ายข้อความให้ "${g.name}" แล้ว`);
+    } catch (err) {
+      toast(err.message, true);
+    }
+  });
+
+  webpageForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const g = getCurrentGroup();
+    if (!g) return;
+    try {
+      await api(`/api/admin/groups/${encodeURIComponent(g.id)}/items/special`, {
+        method: 'POST',
+        body: JSON.stringify({
+          type: 'webpage',
+          title: webTitle.value.trim(),
+          url: webUrl.value.trim(),
+          durationSec: Number(webDuration.value) || 20
+        })
+      });
+      webpageForm.reset();
+      webDuration.value = '20';
+      closeModal('specialModal');
+      toast('เพิ่มหน้าเว็บเข้าคิวแล้ว');
+    } catch (err) {
+      toast(err.message, true);
+    }
+  });
+
+  // --- Edit Item Form ---
+  editItemForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const g = getCurrentGroup();
+    if (!g) return;
+    try {
+      await api(`/api/admin/groups/${encodeURIComponent(g.id)}/items/${encodeURIComponent(editItemId.value)}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          title: editItemTitle.value.trim(),
+          durationSec: Math.max(2, Math.min(3600, Math.round(Number(editItemDuration.value) || 10))),
+          enabled: editItemEnabled.checked
+        })
+      });
+      closeModal('editItemModal');
+      toast('บันทึกการแก้ไขแล้ว');
+    } catch (err) {
+      toast(err.message, true);
+    }
+  });
+
+  // --- Settings Forms ---
+  displaySettingsForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const g = getCurrentGroup();
+    if (!g) return;
+    try {
+      await api(`/api/admin/groups/${encodeURIComponent(g.id)}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          tickerEnabled: cfgTickerEnabled.checked,
+          tickerText: cfgTickerText.value,
+          tickerSpeedSec: Number(cfgTickerSpeed.value) || 22,
+          fitMode: cfgFitMode.value,
+          transition: cfgTransition.value,
+          showClock: cfgShowClock.checked,
+          muted: cfgMuted.checked
+        })
+      });
+      toast('บันทึกการแสดงผลและส่งไปยังหน้าจอแล้ว');
+    } catch (err) {
+      toast(err.message, true);
+    }
+  });
+
+  systemSettingsForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      const data = await api('/api/admin/settings', {
+        method: 'PUT',
+        body: JSON.stringify({
+          siteTitle: sysSiteTitle.value.trim(),
+          screenAccessKey: sysScreenKey.value.trim()
+        })
+      });
+      settings = data.settings;
+      populateSettingsForms();
+      updateShareModalUrl();
+      toast('บันทึกการตั้งค่าแล้ว');
+    } catch (err) {
+      toast(err.message, true);
+    }
+  });
+
+  passwordForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const cur = document.getElementById('pwCurrent').value;
+    const nw = document.getElementById('pwNew').value;
+    const cf = document.getElementById('pwConfirm').value;
+    if (nw !== cf) return toast('รหัสผ่านใหม่ไม่ตรงกัน', true);
+    try {
+      await api('/api/auth/change-password', {
+        method: 'POST',
+        body: JSON.stringify({ currentPassword: cur, newPassword: nw })
+      });
+      passwordForm.reset();
+      toast('เปลี่ยนรหัสผ่านเรียบร้อยแล้ว');
+    } catch (err) {
+      toast(err.message, true);
+    }
+  });
+
+  logoutBtn.addEventListener('click', async () => {
+    await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+    window.location.href = '/login';
+  });
+
+  // --- Admin WebSocket ---
+  function connectAdminWs() {
+    const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    adminWs = new WebSocket(`${proto}//${window.location.host}/ws?role=admin`);
+
+    adminWs.onopen = () => {
+      wsDot.classList.add('online');
+      wsText.textContent = 'ซิงค์ Real-Time พร้อมทำงาน';
+    };
+
+    adminWs.onmessage = (ev) => {
+      let msg;
+      try {
+        msg = JSON.parse(ev.data);
+      } catch (_) {
+        return;
+      }
+      if (msg.serverTime) serverClockOffset = msg.serverTime - Date.now();
+
+      if (msg.type === 'ADMIN_SNAPSHOT') {
+        groups = msg.groups || groups;
+        screens = msg.screens || screens;
+        renderAll(false);
+      } else if (msg.type === 'GROUP_UPDATED' && msg.group) {
+        const idx = groups.findIndex((g) => g.id === msg.group.id);
+        if (idx >= 0) groups[idx] = msg.group;
+        else groups.push(msg.group);
+        renderAll(false);
+      } else if (msg.type === 'GROUPS_LIST' && Array.isArray(msg.groups)) {
+        groups = msg.groups;
+        if (!groups.some((g) => g.id === selectedGroupId)) {
+          selectedGroupId = 'default';
+          localStorage.setItem('ad_admin_group_id', 'default');
+        }
+        renderAll(true);
+      } else if (msg.type === 'SCREENS_UPDATED' && Array.isArray(msg.screens)) {
+        screens = msg.screens;
+        renderNowPlaying();
+        renderScreens();
+        renderBranchManageList();
+      }
+    };
+
+    adminWs.onclose = () => {
+      wsDot.classList.remove('online');
+      wsText.textContent = 'กำลังเชื่อมต่อใหม่...';
+      setTimeout(connectAdminWs, 2500);
+    };
+
+    adminWs.onerror = () => {
+      try {
+        adminWs.close();
+      } catch (_) {}
+    };
+  }
+
+  async function init() {
+    try {
+      const data = await api('/api/admin/bootstrap');
+      if (data.serverTime) serverClockOffset = data.serverTime - Date.now();
+      settings = data.settings || settings;
+      if (data.authDisabled && passwordForm) {
+        passwordForm.classList.add('hidden');
+      }
+      groups = data.groups || [];
+      screens = data.screens || [];
+      renderAll(true);
+      connectAdminWs();
+    } catch (err) {
+      toast(err.message, true);
+    }
+  }
+
+  init();
+})();

@@ -1,0 +1,19 @@
+{
+  "name": "AdScreen — ระบบหน้าจอโฆษณา",
+  "short_name": "AdScreen",
+  "description": "หน้าจอแสดงโฆษณาซิงค์แบบ Real-Time รองรับคอมพิวเตอร์และ iPad",
+  "start_url": "/screen",
+  "scope": "/",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#000000",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
