@@ -180,19 +180,33 @@
   }
 
   // --- Runtime State ---
+  const PLAYER_VERSION = 'v7';
+  // 1x1 pure black PNG poster prevents Android WebView from painting its giant default play-button icon
+  const BLACK_POSTER =
+    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+
   let ws = null;
   let wsConnected = false;
+  let lastWsActivityAt = Date.now();
   let reconnectDelay = 1200;
   let reconnectTimer = null;
   let timeSyncTimer = null;
   let heartbeatTimer = null;
   let offlineLoopTimer = null;
 
+  const pageStartedAt = Date.now();
   let clockOffsetMs = 0; // serverTime - Date.now()
   let currentGroup = null;
   let renderedSlideKey = null;
+  let renderGeneration = 0;
   let activeLayer = null;
   let activeVideo = null;
+  let pendingLayer = null;
+  let pendingRevealTimer = null;
+  let lastVideoTime = -1;
+  let videoStuckTicks = 0;
+  const warmedVideoUrls = new Set();
+
   let userAudioOverride = null; // null | 'unmuted' | 'muted'
   let autoplayBlocked = false;
   let wakeLock = null;
@@ -363,14 +377,43 @@
     });
   });
 
-  // --- Preload Next Media ---
+  // --- Preload Next Media (Image + lightweight Video header warm-up) ---
   function preloadNext(items, currentIndex) {
     if (!items || items.length < 2) return;
     const nextItem = items[(currentIndex + 1) % items.length];
-    if (nextItem && nextItem.type === 'image' && nextItem.url) {
+    if (!nextItem || !nextItem.url) return;
+
+    if (nextItem.type === 'image') {
       const img = new Image();
+      img.decoding = 'async';
       img.src = nextItem.url;
+    } else if (nextItem.type === 'video' && !warmedVideoUrls.has(nextItem.url)) {
+      if (warmedVideoUrls.size >= 10) {
+        warmedVideoUrls.clear();
+      }
+      warmedVideoUrls.add(nextItem.url);
+      // Warm up first 1MB over HTTP without allocating a second hardware video decoder on Android TV
+      fetch(nextItem.url, { headers: { Range: 'bytes=0-1048575' } })
+        .then((r) => r.arrayBuffer().catch(() => {}))
+        .catch(() => {});
     }
+  }
+
+  function cleanupLayer(layer) {
+    if (!layer) return;
+    if (layer._video) {
+      const v = layer._video;
+      v._disposed = true;
+      try {
+        v.pause();
+        v.removeAttribute('src');
+        v.load();
+      } catch (_) {}
+      layer._video = null;
+    }
+    try {
+      layer.remove();
+    } catch (_) {}
   }
 
   // --- Render Slide ---
@@ -385,10 +428,16 @@
       img.alt = item.title || '';
       img.decoding = 'async';
       layer.appendChild(img);
+      layer._img = img;
     } else if (item.type === 'video') {
       const video = document.createElement('video');
       video.className = 'media-el';
-      video.src = item.url;
+      video.poster = BLACK_POSTER;
+      video.setAttribute('poster', BLACK_POSTER);
+      video.controls = false;
+      video.disablePictureInPicture = true;
+      video.setAttribute('disablepictureinpicture', '');
+      video.setAttribute('controlsList', 'nodownload noplaybackrate noremoteplayback');
       video.autoplay = true;
       video.playsInline = true;
       video.setAttribute('playsinline', '');
@@ -396,8 +445,30 @@
       video.preload = 'auto';
       video.loop = (group.items && group.items.length === 1);
       video.muted = getEffectiveMuted();
+      video._retryCount = 0;
+      video._mediaUrl = item.url;
+      video.src = item.url;
+
+      video.addEventListener('error', () => {
+        if (video._disposed || video !== activeVideo) return;
+        if (video._retryCount >= 3) return;
+        video._retryCount += 1;
+        setTimeout(() => {
+          if (video._disposed || video !== activeVideo) return;
+          try {
+            video.src = video._mediaUrl;
+            video.load();
+            if (currentGroup) syncVideoPosition(video, currentGroup, true);
+          } catch (_) {}
+        }, 2000 * video._retryCount);
+      });
+
       layer.appendChild(video);
+      const curtain = document.createElement('div');
+      curtain.className = 'video-curtain';
+      layer.appendChild(curtain);
       layer._video = video;
+      layer._curtain = curtain;
     } else if (item.type === 'webpage') {
       const iframe = document.createElement('iframe');
       iframe.className = 'web-frame';
@@ -423,8 +494,8 @@
     return layer;
   }
 
-  function syncVideoPosition(video, group) {
-    if (!video || !group) return;
+  function syncVideoPosition(video, group, forceSeek = false) {
+    if (!video || !group || video._disposed) return;
 
     if (group.mode === 'paused') {
       video.pause();
@@ -432,11 +503,13 @@
     }
 
     const expectedSec = Math.max(0, (Date.now() + clockOffsetMs - (group.itemStartedAt || Date.now())) / 1000);
+    const driftTolerance = forceSeek ? 0.6 : 1.6;
 
     const applySeekAndPlay = () => {
+      if (video._disposed) return;
       const dur = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : null;
       const targetSec = dur ? expectedSec % dur : expectedSec;
-      if (dur && targetSec < dur - 0.35 && Math.abs(video.currentTime - targetSec) > 0.7) {
+      if (dur && targetSec < dur - 0.4 && Math.abs(video.currentTime - targetSec) > driftTolerance) {
         try {
           video.currentTime = targetSec;
         } catch (_) {}
@@ -444,12 +517,18 @@
       const wantMuted = getEffectiveMuted();
       if (autoplayBlocked && !wantMuted) {
         video.muted = true;
-        const pMuted = video.play();
-        if (pMuted && typeof pMuted.catch === 'function') pMuted.catch(() => {});
+        if (video.paused) {
+          const pMuted = video.play();
+          if (pMuted && typeof pMuted.catch === 'function') pMuted.catch(() => {});
+        }
         updateAudioButton();
         return;
       }
       video.muted = wantMuted;
+      if (!video.paused && !forceSeek) {
+        updateAudioButton();
+        return;
+      }
       const p = video.play();
       if (p && typeof p.then === 'function') {
         p.then(() => {
@@ -512,11 +591,14 @@
 
     const items = Array.isArray(group.items) ? group.items : [];
     if (items.length === 0) {
-      if (activeLayer) {
-        activeLayer.remove();
-        activeLayer = null;
-        activeVideo = null;
-      }
+      renderGeneration += 1;
+      clearTimeout(pendingRevealTimer);
+      pendingRevealTimer = null;
+      cleanupLayer(pendingLayer);
+      pendingLayer = null;
+      cleanupLayer(activeLayer);
+      activeLayer = null;
+      activeVideo = null;
       renderedSlideKey = null;
       emptyState.classList.remove('hidden');
       emptyTitle.textContent = 'ยังไม่มีสื่อโฆษณาในกลุ่มนี้';
@@ -534,48 +616,195 @@
 
     if (slideKey !== renderedSlideKey) {
       renderedSlideKey = slideKey;
+      renderGeneration += 1;
+      const myGen = renderGeneration;
+
+      // Abort any previous slide that hadn't finished preparing yet
+      clearTimeout(pendingRevealTimer);
+      pendingRevealTimer = null;
+      if (pendingLayer) {
+        cleanupLayer(pendingLayer);
+        pendingLayer = null;
+      }
+
       const newLayer = buildSlideLayer(item, group);
+      pendingLayer = newLayer;
       stage.appendChild(newLayer);
 
-      // Force layout before transition
-      void newLayer.offsetWidth;
-      newLayer.classList.add('active');
+      let revealed = false;
+      const revealNewLayer = () => {
+        if (revealed || myGen !== renderGeneration) return;
+        revealed = true;
+        clearTimeout(pendingRevealTimer);
+        pendingRevealTimer = null;
 
-      const prevLayer = activeLayer;
-      const prevVideo = activeVideo;
-      activeLayer = newLayer;
-      activeVideo = newLayer._video || null;
+        const prevLayer = activeLayer;
+        pendingLayer = null;
+        activeLayer = newLayer;
+        activeVideo = newLayer._video || null;
+        lastVideoTime = -1;
+        videoStuckTicks = 0;
 
-      if (activeVideo) {
-        syncVideoPosition(activeVideo, group);
-      }
+        // Force layout before smooth fade-in
+        void newLayer.offsetWidth;
+        newLayer.classList.add('active');
 
-      if (prevLayer) {
-        prevLayer.classList.remove('active');
-        prevLayer.classList.add('leaving');
-        setTimeout(() => {
-          if (prevVideo) {
+        if (prevLayer && prevLayer !== newLayer) {
+          if (prevLayer._video) {
             try {
-              prevVideo.pause();
-              prevVideo.removeAttribute('src');
-              prevVideo.load();
+              prevLayer._video.muted = true;
+              prevLayer._video.pause();
             } catch (_) {}
           }
-          prevLayer.remove();
-        }, group.transition === 'none' ? 50 : 520);
+          prevLayer.classList.remove('active');
+          prevLayer.classList.add('leaving');
+          const removeDelay = group.transition === 'none' ? 40 : 520;
+          setTimeout(() => {
+            cleanupLayer(prevLayer);
+          }, removeDelay);
+        }
+
+        updateAudioButton();
+      };
+
+      if (newLayer._video) {
+        const vid = newLayer._video;
+        const curtain = newLayer._curtain;
+        let framePainted = false;
+
+        const liftCurtainAndReveal = () => {
+          if (framePainted || vid._disposed) return;
+          framePainted = true;
+          if (curtain) {
+            curtain.classList.add('lifted');
+            setTimeout(() => {
+              try { curtain.remove(); } catch (_) {}
+            }, 220);
+          }
+          revealNewLayer();
+        };
+
+        // Start loading & syncing invisibly behind the current slide (and behind the black curtain!)
+        syncVideoPosition(vid, group, true);
+
+        if (group.mode === 'paused') {
+          const onPausedReady = () => {
+            if (vid.readyState >= 2 && vid.videoWidth > 0) {
+              requestAnimationFrame(() => requestAnimationFrame(liftCurtainAndReveal));
+            }
+          };
+          vid.addEventListener('loadeddata', onPausedReady, { once: true });
+          vid.addEventListener('seeked', onPausedReady, { once: true });
+        } else if (typeof vid.requestVideoFrameCallback === 'function') {
+          // Wait until 2 real decoded frames have actually reached the GPU compositor (100% eliminates Android WebView play poster!)
+          vid.requestVideoFrameCallback(() => {
+            if (vid._disposed) return;
+            vid.requestVideoFrameCallback(() => {
+              if (vid._disposed) return;
+              liftCurtainAndReveal();
+            });
+          });
+          // Secondary safeguard only if requestVideoFrameCallback is stalled after genuine playback begins
+          vid.addEventListener('timeupdate', function onTu() {
+            if (vid._disposed || framePainted) {
+              vid.removeEventListener('timeupdate', onTu);
+              return;
+            }
+            if (!vid.seeking && !vid.paused && vid.readyState >= 3 && vid.videoWidth > 0) {
+              vid.removeEventListener('timeupdate', onTu);
+              setTimeout(() => {
+                if (!vid._disposed && !framePainted) liftCurtainAndReveal();
+              }, 140);
+            }
+          });
+        } else {
+          // Fallback for browsers without requestVideoFrameCallback
+          vid.addEventListener('timeupdate', function onTu() {
+            if (vid._disposed) {
+              vid.removeEventListener('timeupdate', onTu);
+              return;
+            }
+            if (vid.readyState >= 2 && vid.videoWidth > 0 && vid.currentTime > 0.08) {
+              vid.removeEventListener('timeupdate', onTu);
+              requestAnimationFrame(() => requestAnimationFrame(liftCurtainAndReveal));
+            }
+          });
+        }
+
+        // Safety timeout: if a video takes unusually long, transition to black curtain (NEVER showing the white play poster!)
+        pendingRevealTimer = setTimeout(revealNewLayer, 6500);
+      } else if (newLayer._img) {
+        const img = newLayer._img;
+        if (img.complete && img.naturalWidth > 0) {
+          requestAnimationFrame(revealNewLayer);
+        } else {
+          if (typeof img.decode === 'function') {
+            img.decode().then(revealNewLayer).catch(revealNewLayer);
+          } else {
+            img.addEventListener('load', revealNewLayer, { once: true });
+            img.addEventListener('error', revealNewLayer, { once: true });
+          }
+          pendingRevealTimer = setTimeout(revealNewLayer, 1500);
+        }
+      } else {
+        requestAnimationFrame(revealNewLayer);
       }
     } else if (activeVideo) {
-      // Same video playing: update play/pause or resync drift
-      if (forceResync || group.mode === 'paused') {
-        syncVideoPosition(activeVideo, group);
-      } else {
-        activeVideo.loop = items.length === 1;
-        syncVideoPosition(activeVideo, group);
-      }
+      // Same video playing: update play/pause or resync drift smoothly
+      activeVideo.loop = items.length === 1;
+      syncVideoPosition(activeVideo, group, forceResync);
+    } else if (pendingLayer && pendingLayer._video) {
+      pendingLayer._video.loop = items.length === 1;
+      syncVideoPosition(pendingLayer._video, group, forceResync);
     }
 
     updateAudioButton();
   }
+
+  // --- Video Playback Stall/Error Watchdog (24/7 Stability) ---
+  setInterval(() => {
+    if (!activeVideo || activeVideo._disposed || !currentGroup) return;
+    if (currentGroup.mode !== 'playing') {
+      videoStuckTicks = 0;
+      return;
+    }
+    if (activeVideo.ended) return;
+
+    const curT = activeVideo.currentTime;
+    if (activeVideo.error || (activeVideo.paused && activeVideo.readyState >= 2)) {
+      syncVideoPosition(activeVideo, currentGroup, true);
+      videoStuckTicks = 0;
+      return;
+    }
+
+    if (lastVideoTime >= 0 && Math.abs(curT - lastVideoTime) < 0.05) {
+      videoStuckTicks += 1;
+      if (videoStuckTicks >= 3) {
+        videoStuckTicks = 0;
+        try {
+          if (activeVideo.readyState < 2 && activeVideo._mediaUrl) {
+            activeVideo.src = activeVideo._mediaUrl;
+            activeVideo.load();
+          }
+          syncVideoPosition(activeVideo, currentGroup, true);
+        } catch (_) {}
+      }
+    } else {
+      videoStuckTicks = 0;
+    }
+    lastVideoTime = curT;
+  }, 3000);
+
+  // --- Gentle Daily 04:00 AM Memory Cleanup (keeps 24/7 Android TV RAM fresh) ---
+  const dailyReloadMinute = Array.from(screenId).reduce((acc, ch) => acc + ch.charCodeAt(0), 0) % 5;
+  setInterval(() => {
+    if (!wsConnected) return;
+    if (Date.now() - pageStartedAt < 6 * 60 * 60 * 1000) return; // only after 6+ hours uptime
+    const now = new Date(Date.now() + clockOffsetMs);
+    if (now.getHours() === 4 && now.getMinutes() === dailyReloadMinute) {
+      window.location.reload();
+    }
+  }, 60000);
 
   // --- Offline Local Fallback Loop ---
   function startOfflineLoop() {
@@ -704,6 +933,7 @@
 
     ws.onopen = () => {
       reconnectDelay = 1200;
+      lastWsActivityAt = Date.now();
       setOnlineUI(true);
       sendTimeSync();
       sendHeartbeat();
@@ -715,10 +945,18 @@
     };
 
     ws.onmessage = (event) => {
+      lastWsActivityAt = Date.now();
       let msg;
       try {
         msg = JSON.parse(event.data);
       } catch (_) {
+        return;
+      }
+
+      if (msg.type === 'HEARTBEAT_ACK') {
+        if (msg.serverTime) {
+          clockOffsetMs = msg.serverTime - Date.now();
+        }
         return;
       }
 
@@ -731,6 +969,19 @@
       }
 
       if (msg.type === 'WELCOME') {
+        if (msg.playerVersion && msg.playerVersion !== PLAYER_VERSION) {
+          const reloadGuardKey = `ad_signage_ver_${msg.playerVersion}`;
+          try {
+            if (!sessionStorage.getItem(reloadGuardKey)) {
+              sessionStorage.setItem(reloadGuardKey, '1');
+              window.location.reload();
+              return;
+            }
+          } catch (_) {
+            window.location.reload();
+            return;
+          }
+        }
         if (msg.serverTime) {
           clockOffsetMs = msg.serverTime - Date.now();
         }
@@ -812,6 +1063,15 @@
     }, reconnectDelay);
     reconnectDelay = Math.min(10000, Math.round(reconnectDelay * 1.5));
   }
+
+  // Detect silent half-open Wi-Fi drops on Android TV where ws.onclose never fires
+  setInterval(() => {
+    if (ws && wsConnected && Date.now() - lastWsActivityAt > 45000) {
+      try {
+        ws.close();
+      } catch (_) {}
+    }
+  }, 15000);
 
   // Boot!
   fetchInitialHttp().then((ok) => {

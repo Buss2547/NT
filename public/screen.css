@@ -73,7 +73,35 @@ body.cursor-hidden {
   width: 100%;
   height: 100%;
   display: block;
-  background: #000;
+  background: #000000;
+}
+
+/* Solid black curtain covers <video> until GPU actually renders real decoded frames (kills Android WebView default play poster 100%) */
+.video-curtain {
+  position: absolute;
+  inset: 0;
+  background: #000000;
+  z-index: 3;
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity 0.16s ease;
+}
+
+.video-curtain.lifted {
+  opacity: 0;
+}
+
+/* Never show native browser / Android WebView video play icon or controls */
+video.media-el::-webkit-media-controls,
+video.media-el::-webkit-media-controls-enclosure,
+video.media-el::-webkit-media-controls-panel,
+video.media-el::-webkit-media-controls-play-button,
+video.media-el::-webkit-media-controls-start-playback-button,
+video.media-el::-webkit-media-controls-overlay-play-button {
+  display: none !important;
+  opacity: 0 !important;
+  -webkit-appearance: none !important;
+  pointer-events: none !important;
 }
 
 .stage.fit-contain .media-el {

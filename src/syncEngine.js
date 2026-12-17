@@ -127,16 +127,33 @@ class SyncEngine {
     ws._isAlive = true;
 
     const existingRecord = this.store.state.screens[screenId];
-    // If URL explicitly specified a valid group (or non-default group), honor it; otherwise use stored assignment
+    const requestedValid = Boolean(requestedGroupId && this.store.getGroup(requestedGroupId));
+    const urlChangedFromInitial =
+      explicitGroup &&
+      requestedValid &&
+      existingRecord?.initialUrlGroup &&
+      requestedGroupId !== existingRecord.initialUrlGroup;
+
+    // Honor Admin's remote branch reassignment across TV reboots unless the TV's URL explicitly changed to a new branch
     let resolvedGroupId;
-    if (explicitGroup && requestedGroupId && this.store.getGroup(requestedGroupId)) {
+    let adminAssigned = Boolean(existingRecord?.adminAssigned);
+    let initialUrlGroup = existingRecord?.initialUrlGroup || (explicitGroup && requestedValid ? requestedGroupId : null);
+
+    if (urlChangedFromInitial) {
       resolvedGroupId = requestedGroupId;
-    } else if (requestedGroupId && requestedGroupId !== 'default' && this.store.getGroup(requestedGroupId)) {
+      adminAssigned = false;
+      initialUrlGroup = requestedGroupId;
+    } else if (adminAssigned && existingRecord?.groupId && this.store.getGroup(existingRecord.groupId)) {
+      resolvedGroupId = existingRecord.groupId;
+    } else if (explicitGroup && requestedValid) {
+      resolvedGroupId = requestedGroupId;
+      initialUrlGroup = requestedGroupId;
+    } else if (requestedGroupId && requestedGroupId !== 'default' && requestedValid) {
       resolvedGroupId = requestedGroupId;
     } else if (existingRecord?.groupId && this.store.getGroup(existingRecord.groupId)) {
       resolvedGroupId = existingRecord.groupId;
     } else {
-      resolvedGroupId = this.store.getGroup(requestedGroupId) ? requestedGroupId : 'default';
+      resolvedGroupId = requestedValid ? requestedGroupId : 'default';
     }
 
     const deviceType = detectDeviceType(userAgent);
@@ -161,6 +178,8 @@ class SyncEngine {
       screenId,
       name: resolvedName,
       groupId: resolvedGroupId,
+      adminAssigned,
+      initialUrlGroup,
       deviceType,
       resolution: ws._meta.resolution,
       ip: ws._meta.ip,
@@ -203,6 +222,7 @@ class SyncEngine {
     const group = this.store.getGroup(resolvedGroupId);
     this._send(ws, {
       type: 'WELCOME',
+      playerVersion: 'v7',
       serverTime: Date.now(),
       screen: {
         screenId,
@@ -253,6 +273,7 @@ class SyncEngine {
         rec.deviceType = meta.deviceType;
         rec.lastSeenAt = Date.now();
       }
+      this._send(ws, { type: 'HEARTBEAT_ACK', serverTime: Date.now() });
       this.broadcastScreensToAdmins();
       return;
     }
@@ -532,6 +553,7 @@ class SyncEngine {
     if (!rec || !targetGroup) return false;
 
     rec.groupId = newGroupId;
+    rec.adminAssigned = true;
     for (const ws of this.screenClients) {
       if (ws._meta?.screenId === screenId) {
         ws._meta.groupId = newGroupId;

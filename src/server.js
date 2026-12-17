@@ -134,10 +134,12 @@ app.get('/admin', requireAdminPage(store), (_req, res) => {
 });
 
 app.get('/screen', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
   res.sendFile(path.join(PUBLIC_DIR, 'screen.html'));
 });
 
 app.get('/screen/:groupId', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
   res.sendFile(path.join(PUBLIC_DIR, 'screen.html'));
 });
 
@@ -669,7 +671,16 @@ app.use((err, _req, res, _next) => {
 // HTTP Server + WebSocket Server
 // ============================================================
 const server = http.createServer(app);
+server.keepAliveTimeout = 65000;
+server.headersTimeout = 66000;
 const wss = new WebSocket.Server({ noServer: true, maxPayload: 64 * 1024 });
+
+process.on('uncaughtException', (err) => {
+  console.error('[Server] Uncaught Exception:', err);
+});
+process.on('unhandledRejection', (reason) => {
+  console.error('[Server] Unhandled Rejection:', reason);
+});
 
 server.on('upgrade', (req, socket, head) => {
   let urlObj;

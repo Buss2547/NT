@@ -1,7 +1,7 @@
 /* Service Worker: caches static player shell and uploaded images for offline resilience.
  * Intentionally bypasses Range requests & video streams so iOS Safari MP4 playback never breaks.
  */
-const CACHE_NAME = 'ad-signage-v4';
+const CACHE_NAME = 'ad-signage-v6';
 const IMAGE_CACHE = 'ad-signage-images-v1';
 const SHELL_URLS = [
   '/screen',
