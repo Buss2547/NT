@@ -180,7 +180,7 @@
   }
 
   // --- Runtime State ---
-  const PLAYER_VERSION = 'v7';
+  const PLAYER_VERSION = 'v10';
   // 1x1 pure black PNG poster prevents Android WebView from painting its giant default play-button icon
   const BLACK_POSTER =
     'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
@@ -280,6 +280,14 @@
     const shouldMute = getEffectiveMuted();
     if (activeVideo && !autoplayBlocked) {
       activeVideo.muted = shouldMute;
+    }
+    if (activeLayer && activeLayer._ytIframe && activeLayer._ytIframe.contentWindow) {
+      try {
+        activeLayer._ytIframe.contentWindow.postMessage(
+          JSON.stringify({ event: 'command', func: shouldMute ? 'mute' : 'unMute', args: [] }),
+          '*'
+        );
+      } catch (_) {}
     }
     const actuallyMuted = activeVideo ? activeVideo.muted : shouldMute;
     btnAudio.textContent = actuallyMuted ? '🔇 เปิดเสียง' : '🔊 ปิดเสียง';
@@ -399,17 +407,143 @@
     }
   }
 
+  function appendScreenKey(url) {
+    if (!url || !screenKey) return url;
+    if (!url.startsWith('/api/live/')) return url;
+    const sep = url.includes('?') ? '&' : '?';
+    return `${url}${sep}key=${encodeURIComponent(screenKey)}`;
+  }
+
+  function destroyVideoHls(v) {
+    if (v && v._hls) {
+      try {
+        v._hls.destroy();
+      } catch (_) {}
+      v._hls = null;
+    }
+  }
+
+  function attachHlsStream(video, hlsUrl) {
+    destroyVideoHls(video);
+    if (!hlsUrl || video._disposed) return;
+
+    if (window.Hls && window.Hls.isSupported()) {
+      const hls = new window.Hls({
+        lowLatencyMode: true,
+        enableWorker: true,
+        capLevelToPlayerSize: false,
+        capLevelOnFPSDrop: false,
+        abrEwmaDefaultEstimate: 12000000,
+        backBufferLength: 10,
+        maxBufferLength: 16,
+        liveSyncDurationCount: 3,
+        liveMaxLatencyDurationCount: 6,
+        fragLoadingMaxRetry: 6,
+        manifestLoadingMaxRetry: 6
+      });
+      video._hls = hls;
+      hls.loadSource(hlsUrl);
+      hls.attachMedia(video);
+      hls.on(window.Hls.Events.MANIFEST_PARSED, (_ev, data) => {
+        // Start immediately on crisp HD (up to 1080p) instead of ramping slowly from 360p
+        if (data && Array.isArray(data.levels) && data.levels.length > 1) {
+          let bestIdx = data.levels.length - 1;
+          let bestScore = -1;
+          data.levels.forEach((lv, i) => {
+            const h = lv.height || 0;
+            const br = lv.bitrate || 0;
+            if (h > 0 && h <= 1080) {
+              const score = h * 1000000 + br;
+              if (score > bestScore) {
+                bestScore = score;
+                bestIdx = i;
+              }
+            }
+          });
+          hls.nextLoadLevel = bestIdx;
+          hls.loadLevel = bestIdx;
+        }
+        if (!video._disposed && currentGroup) {
+          syncVideoPosition(video, currentGroup, true);
+        }
+      });
+      hls.on(window.Hls.Events.ERROR, (_ev, data) => {
+        if (video._disposed || !data || !data.fatal) return;
+        if (data.type === window.Hls.ErrorTypes.NETWORK_ERROR) {
+          setTimeout(() => {
+            if (!video._disposed && video._hls === hls) {
+              try { hls.startLoad(); } catch (_) {}
+            }
+          }, 2000);
+        } else if (data.type === window.Hls.ErrorTypes.MEDIA_ERROR) {
+          try { hls.recoverMediaError(); } catch (_) {}
+        } else {
+          destroyVideoHls(video);
+          setTimeout(() => {
+            if (!video._disposed && (video === activeVideo || (pendingLayer && pendingLayer._video === video))) {
+              attachHlsStream(video, hlsUrl);
+            }
+          }, 3000);
+        }
+      });
+    } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+      video.src = hlsUrl;
+      video.load();
+    } else {
+      video.src = hlsUrl;
+      video.load();
+    }
+  }
+
+  function startLiveVideo(video, item, preferHls = false) {
+    if (!video || !item || video._disposed) return;
+    destroyVideoHls(video);
+    const cacheBust = `t=${Date.now()}`;
+
+    if (item.streamKind === 'rtsp') {
+      const isNativeHlsOnly =
+        !window.Hls || (!window.Hls.isSupported() && Boolean(video.canPlayType('application/vnd.apple.mpegurl')));
+      const useHls = preferHls || isNativeHlsOnly || !item.url;
+      video._usingHlsFallback = useHls;
+      if (useHls && item.hlsUrl) {
+        const base = appendScreenKey(item.hlsUrl);
+        attachHlsStream(video, `${base}${base.includes('?') ? '&' : '?'}${cacheBust}`);
+      } else if (item.url) {
+        const base = appendScreenKey(item.url);
+        video.src = `${base}${base.includes('?') ? '&' : '?'}${cacheBust}`;
+        video.load();
+      }
+    } else if (item.streamKind === 'hls') {
+      video._usingHlsFallback = true;
+      attachHlsStream(video, item.url);
+    }
+  }
+
   function cleanupLayer(layer) {
     if (!layer) return;
     if (layer._video) {
       const v = layer._video;
       v._disposed = true;
+      destroyVideoHls(v);
       try {
         v.pause();
         v.removeAttribute('src');
         v.load();
       } catch (_) {}
       layer._video = null;
+    }
+    if (layer._iframe) {
+      try {
+        layer._iframe.src = 'about:blank';
+      } catch (_) {}
+      layer._iframe = null;
+      layer._ytIframe = null;
+    }
+    if (layer._mjpegImg) {
+      try {
+        layer._mjpegImg.src = '';
+      } catch (_) {}
+      layer._mjpegImg = null;
     }
     try {
       layer.remove();
@@ -469,13 +603,129 @@
       layer.appendChild(curtain);
       layer._video = video;
       layer._curtain = curtain;
+    } else if (item.type === 'livestream') {
+      const kind = item.streamKind || 'iframe';
+      if (kind === 'rtsp' || kind === 'hls') {
+        const video = document.createElement('video');
+        video.className = 'media-el';
+        video.poster = BLACK_POSTER;
+        video.setAttribute('poster', BLACK_POSTER);
+        video.controls = false;
+        video.disablePictureInPicture = true;
+        video.setAttribute('disablepictureinpicture', '');
+        video.setAttribute('controlsList', 'nodownload noplaybackrate noremoteplayback');
+        video.autoplay = true;
+        video.playsInline = true;
+        video.setAttribute('playsinline', '');
+        video.setAttribute('webkit-playsinline', '');
+        video.preload = 'auto';
+        video.muted = getEffectiveMuted();
+        video._isLive = true;
+        video._liveItem = item;
+        video._retryCount = 0;
+        video._usingHlsFallback = kind === 'hls';
+
+        video.addEventListener('error', () => {
+          if (video._disposed) return;
+          if (video !== activeVideo && (!pendingLayer || pendingLayer._video !== video)) return;
+          video._retryCount += 1;
+          const useHlsNext = kind === 'hls' || (kind === 'rtsp' && !video._usingHlsFallback);
+          const delayMs = Math.min(8000, 1500 * video._retryCount);
+          setTimeout(() => {
+            if (video._disposed) return;
+            if (video !== activeVideo && (!pendingLayer || pendingLayer._video !== video)) return;
+            startLiveVideo(video, item, useHlsNext);
+            if (currentGroup) syncVideoPosition(video, currentGroup, true);
+          }, delayMs);
+        });
+
+        startLiveVideo(video, item, kind === 'hls');
+
+        layer.appendChild(video);
+        const curtain = document.createElement('div');
+        curtain.className = 'video-curtain';
+        const pill = document.createElement('div');
+        pill.className = 'live-connecting-pill';
+        const dot = document.createElement('span');
+        dot.className = 'live-connecting-dot';
+        pill.appendChild(dot);
+        pill.appendChild(document.createTextNode(kind === 'rtsp' ? 'กำลังเชื่อมต่อกล้องวงจรปิด...' : 'กำลังเชื่อมต่อถ่ายทอดสด...'));
+        curtain.appendChild(pill);
+        layer.appendChild(curtain);
+        layer._video = video;
+        layer._curtain = curtain;
+      } else if (kind === 'mjpeg') {
+        const img = document.createElement('img');
+        img.className = 'media-el';
+        img.src = item.url;
+        img.alt = item.title || 'Live Camera';
+        layer.appendChild(img);
+        layer._mjpegImg = img;
+      } else if (kind === 'youtube') {
+        const wrap = document.createElement('div');
+        wrap.className = 'live-frame-wrap';
+        const iframe = document.createElement('iframe');
+        iframe.className = 'web-frame live-frame';
+        const muteParam = getEffectiveMuted() ? '1' : '0';
+        const originParam = encodeURIComponent(window.location.origin);
+        const hasVq = /vq=/i.test(item.url);
+        const sep = item.url.includes('?') ? '&' : '?';
+        iframe.src = `${item.url}${sep}mute=${muteParam}&origin=${originParam}${hasVq ? '' : '&vq=hd1080&hd=1'}`;
+        iframe.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen');
+        iframe.setAttribute('allowfullscreen', '');
+        iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+
+        // On Android TV (e.g. 960x540 @ 2x DPR = 1920x1080 physical), give YouTube a full 1080p layout size so ABR picks 1080p HD instead of 480p!
+        const dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+        if (dpr > 1.05 && window.innerWidth <= 1280) {
+          iframe.style.width = `${Math.round(dpr * 100)}%`;
+          iframe.style.height = `${Math.round(dpr * 100)}%`;
+          iframe.style.transform = `scale(${(1 / dpr).toFixed(4)})`;
+          iframe.style.transformOrigin = '0 0';
+        }
+
+        const requestYtHd = () => {
+          if (!iframe.contentWindow) return;
+          try {
+            iframe.contentWindow.postMessage(JSON.stringify({ event: 'listening' }), '*');
+            iframe.contentWindow.postMessage(
+              JSON.stringify({ event: 'command', func: 'setPlaybackQualityRange', args: ['hd1080', 'highres'] }),
+              '*'
+            );
+            iframe.contentWindow.postMessage(
+              JSON.stringify({ event: 'command', func: 'setPlaybackQuality', args: ['hd1080'] }),
+              '*'
+            );
+          } catch (_) {}
+        };
+        iframe.addEventListener('load', () => {
+          requestYtHd();
+          setTimeout(requestYtHd, 1500);
+          setTimeout(requestYtHd, 4000);
+        });
+
+        wrap.appendChild(iframe);
+        layer.appendChild(wrap);
+        layer._iframe = iframe;
+        layer._ytIframe = iframe;
+      } else {
+        const iframe = document.createElement('iframe');
+        iframe.className = 'web-frame live-frame';
+        iframe.src = item.url;
+        iframe.setAttribute('allow', 'autoplay; fullscreen; encrypted-media; picture-in-picture');
+        iframe.setAttribute('allowfullscreen', '');
+        iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+        layer.appendChild(iframe);
+        layer._iframe = iframe;
+      }
     } else if (item.type === 'webpage') {
       const iframe = document.createElement('iframe');
       iframe.className = 'web-frame';
       iframe.src = item.url;
       iframe.setAttribute('allow', 'autoplay; fullscreen');
-      iframe.setAttribute('referrerpolicy', 'no-referrer');
+      iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
       layer.appendChild(iframe);
+      layer._iframe = iframe;
     } else {
       // Announcement slide
       const box = document.createElement('div');
@@ -496,6 +746,38 @@
 
   function syncVideoPosition(video, group, forceSeek = false) {
     if (!video || !group || video._disposed) return;
+
+    // Live streams (RTSP / HLS) never seek; pausing the slideshow holds the live slide on screen without freezing live video
+    if (video._isLive) {
+      const wantMuted = getEffectiveMuted();
+      if (autoplayBlocked && !wantMuted) {
+        video.muted = true;
+        if (video.paused) {
+          const pMuted = video.play();
+          if (pMuted && typeof pMuted.catch === 'function') pMuted.catch(() => {});
+        }
+        updateAudioButton();
+        return;
+      }
+      video.muted = wantMuted;
+      if (!video.paused && !forceSeek) {
+        updateAudioButton();
+        return;
+      }
+      const p = video.play();
+      if (p && typeof p.then === 'function') {
+        p.then(() => {
+          autoplayBlocked = false;
+          updateAudioButton();
+        }).catch(() => {
+          if (!wantMuted) autoplayBlocked = true;
+          video.muted = true;
+          video.play().catch(() => {});
+          updateAudioButton();
+        });
+      }
+      return;
+    }
 
     if (group.mode === 'paused') {
       video.pause();
@@ -611,8 +893,8 @@
     const item = items[idx];
     preloadNext(items, idx);
 
-    // Unique slide render key (changes when item changes or text/url/theme changes)
-    const slideKey = `${item.id}|${item.url || ''}|${item.title || ''}|${item.subtitle || ''}|${item.bgTheme || ''}`;
+    // Unique slide render key (changes when item changes or text/url/theme/stream config changes)
+    const slideKey = `${item.id}|${item.url || ''}|${item.streamKind || ''}|${item.transcodeH264 ? '1' : '0'}|${item.title || ''}|${item.subtitle || ''}|${item.bgTheme || ''}`;
 
     if (slideKey !== renderedSlideKey) {
       renderedSlideKey = slideKey;
@@ -687,7 +969,7 @@
         // Start loading & syncing invisibly behind the current slide (and behind the black curtain!)
         syncVideoPosition(vid, group, true);
 
-        if (group.mode === 'paused') {
+        if (group.mode === 'paused' && !vid._isLive) {
           const onPausedReady = () => {
             if (vid.readyState >= 2 && vid.videoWidth > 0) {
               requestAnimationFrame(() => requestAnimationFrame(liftCurtainAndReveal));
@@ -751,10 +1033,10 @@
       }
     } else if (activeVideo) {
       // Same video playing: update play/pause or resync drift smoothly
-      activeVideo.loop = items.length === 1;
+      if (!activeVideo._isLive) activeVideo.loop = items.length === 1;
       syncVideoPosition(activeVideo, group, forceResync);
     } else if (pendingLayer && pendingLayer._video) {
-      pendingLayer._video.loop = items.length === 1;
+      if (!pendingLayer._video._isLive) pendingLayer._video.loop = items.length === 1;
       syncVideoPosition(pendingLayer._video, group, forceResync);
     }
 
@@ -764,7 +1046,7 @@
   // --- Video Playback Stall/Error Watchdog (24/7 Stability) ---
   setInterval(() => {
     if (!activeVideo || activeVideo._disposed || !currentGroup) return;
-    if (currentGroup.mode !== 'playing') {
+    if (currentGroup.mode !== 'playing' && !activeVideo._isLive) {
       videoStuckTicks = 0;
       return;
     }
@@ -772,6 +1054,10 @@
 
     const curT = activeVideo.currentTime;
     if (activeVideo.error || (activeVideo.paused && activeVideo.readyState >= 2)) {
+      if (activeVideo._isLive && activeVideo.error && activeVideo._liveItem) {
+        const nextUseHls = activeVideo._liveItem.streamKind === 'hls' || !activeVideo._usingHlsFallback;
+        startLiveVideo(activeVideo, activeVideo._liveItem, nextUseHls);
+      }
       syncVideoPosition(activeVideo, currentGroup, true);
       videoStuckTicks = 0;
       return;
@@ -782,7 +1068,10 @@
       if (videoStuckTicks >= 3) {
         videoStuckTicks = 0;
         try {
-          if (activeVideo.readyState < 2 && activeVideo._mediaUrl) {
+          if (activeVideo._isLive && activeVideo._liveItem) {
+            const nextUseHls = activeVideo._liveItem.streamKind === 'hls' || !activeVideo._usingHlsFallback;
+            startLiveVideo(activeVideo, activeVideo._liveItem, nextUseHls);
+          } else if (activeVideo.readyState < 2 && activeVideo._mediaUrl) {
             activeVideo.src = activeVideo._mediaUrl;
             activeVideo.load();
           }
@@ -879,6 +1168,13 @@
     }
   }
 
+  function getPhysicalResolution() {
+    const dpr = Math.max(1, window.devicePixelRatio || 1);
+    const w = Math.round((window.screen.width || window.innerWidth || 1920) * dpr);
+    const h = Math.round((window.screen.height || window.innerHeight || 1080) * dpr);
+    return `${w}x${h}`;
+  }
+
   function sendHeartbeat() {
     if (ws && ws.readyState === WebSocket.OPEN) {
       const activeItem =
@@ -886,7 +1182,7 @@
       ws.send(
         JSON.stringify({
           type: 'HEARTBEAT',
-          resolution: `${window.screen.width}x${window.screen.height}`,
+          resolution: getPhysicalResolution(),
           currentItemId: activeItem ? activeItem.id : null,
           deviceHint: isIpadBrowser() ? 'iPad' : ''
         })
@@ -916,7 +1212,7 @@
       role: 'screen',
       screenId,
       group: currentGroupId,
-      res: `${window.screen.width}x${window.screen.height}`
+      res: getPhysicalResolution()
     });
     if (explicitGroupOnConnect) params.set('explicitGroup', '1');
     if (screenName) params.set('name', screenName);

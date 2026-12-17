@@ -23,6 +23,7 @@ const {
   verifyScreenKey
 } = require('./auth');
 const { SyncEngine } = require('./syncEngine');
+const { Go2RtcBridge, parseLiveStreamInput } = require('./liveStream');
 
 const PORT = parseInt(process.env.PORT || '3000', 10);
 const MAX_UPLOAD_MB = Math.max(10, parseInt(process.env.MAX_UPLOAD_MB || '250', 10));
@@ -33,15 +34,41 @@ const ALLOWED_VIDEO_EXT = new Set(['.mp4', '.webm', '.mov', '.m4v']);
 
 const store = new Store();
 const syncEngine = new SyncEngine(store);
+const liveBridge = new Go2RtcBridge();
 syncEngine.start();
+
+// Sync saved RTSP camera streams into go2rtc after boot (and retry once after 4s)
+liveBridge.syncAllFromStore(store).catch(() => {});
+setTimeout(() => {
+  liveBridge.syncAllFromStore(store).catch(() => {});
+}, 4000).unref();
+
+function findRtspItemByStreamKey(streamKey) {
+  if (!streamKey) return null;
+  for (const g of store.state.groups || []) {
+    for (const it of g.items || []) {
+      if (it.type === 'livestream' && it.streamKind === 'rtsp' && it.streamKey === streamKey) {
+        return it;
+      }
+    }
+  }
+  return null;
+}
+
+function isLiveAccessAllowed(req) {
+  return verifyScreenKey(req, store) || Boolean(getAuthenticatedAdmin(req, store));
+}
 
 const app = express();
 app.set('trust proxy', 1);
 
 app.use(
   helmet({
-    contentSecurityPolicy: false, // Allows inline PWA scripts, embedded web slides, and local media
-    crossOriginEmbedderPolicy: false
+    contentSecurityPolicy: false, // Allows inline PWA scripts, embedded web/YouTube slides, and local media
+    crossOriginEmbedderPolicy: false,
+    crossOriginOpenerPolicy: false,
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+    referrerPolicy: { policy: 'strict-origin-when-cross-origin' }
   })
 );
 app.use(express.json({ limit: '2mb' }));
@@ -168,6 +195,73 @@ app.get('/api/public/group/:groupId', (req, res) => {
     siteTitle: store.state.settings.siteTitle,
     group: store.getSafeGroupPayload(group)
   });
+});
+
+// ============================================================
+// Live RTSP Relay Endpoints (Protected by Screen Key or Admin Session)
+// ============================================================
+app.get('/api/live/rtsp/:streamKey/stream.mp4', async (req, res) => {
+  if (!isLiveAccessAllowed(req)) {
+    return res.status(403).json({ error: 'ไม่มีสิทธิ์เข้าถึงภาพสดนี้' });
+  }
+  const streamKey = String(req.params.streamKey || '');
+  const item = findRtspItemByStreamKey(streamKey);
+  if (!item) return res.status(404).json({ error: 'ไม่พบกล้องหรือสตรีมนี้' });
+
+  await liveBridge.ensureRegistered(streamKey, item.sourceUrl, Boolean(item.transcodeH264));
+  liveBridge.proxyStream(req, res, `/api/stream.mp4?src=${encodeURIComponent(streamKey)}`, { streamKey });
+});
+
+app.get('/api/live/rtsp/:streamKey/stream.m3u8', async (req, res) => {
+  if (!isLiveAccessAllowed(req)) {
+    return res.status(403).json({ error: 'ไม่มีสิทธิ์เข้าถึงภาพสดนี้' });
+  }
+  const streamKey = String(req.params.streamKey || '');
+  const item = findRtspItemByStreamKey(streamKey);
+  if (!item) return res.status(404).json({ error: 'ไม่พบกล้องหรือสตรีมนี้' });
+
+  await liveBridge.ensureRegistered(streamKey, item.sourceUrl, Boolean(item.transcodeH264));
+  const screenKey = String(req.query?.key || '').trim();
+  liveBridge.proxyStream(req, res, `/api/stream.m3u8?src=${encodeURIComponent(streamKey)}`, {
+    streamKey,
+    rewriteHlsPrefix: `/api/live/rtsp/${encodeURIComponent(streamKey)}/hls`,
+    screenKey
+  });
+});
+
+app.get('/api/live/rtsp/:streamKey/hls/*', async (req, res) => {
+  if (!isLiveAccessAllowed(req)) {
+    return res.status(403).json({ error: 'ไม่มีสิทธิ์เข้าถึงภาพสดนี้' });
+  }
+  const streamKey = String(req.params.streamKey || '');
+  const item = findRtspItemByStreamKey(streamKey);
+  if (!item) return res.status(404).json({ error: 'ไม่พบกล้องหรือสตรีมนี้' });
+
+  const subPath = String(req.params[0] || '').replace(/^\/+/, '');
+  const qsParams = new URLSearchParams(req.query);
+  qsParams.delete('key');
+  const qs = qsParams.toString();
+  const upstreamPath = `/api/hls/${subPath}${qs ? `?${qs}` : ''}`;
+  const isM3u8 = /\.m3u8$/i.test(subPath);
+  const screenKey = String(req.query?.key || '').trim();
+
+  liveBridge.proxyStream(req, res, upstreamPath, {
+    streamKey,
+    rewriteHlsPrefix: isM3u8 ? `/api/live/rtsp/${encodeURIComponent(streamKey)}/hls` : '',
+    screenKey
+  });
+});
+
+app.get('/api/live/rtsp/:streamKey/frame.jpeg', async (req, res) => {
+  if (!isLiveAccessAllowed(req)) {
+    return res.status(403).json({ error: 'ไม่มีสิทธิ์เข้าถึงภาพสดนี้' });
+  }
+  const streamKey = String(req.params.streamKey || '');
+  const item = findRtspItemByStreamKey(streamKey);
+  if (!item) return res.status(404).json({ error: 'ไม่พบกล้องหรือสตรีมนี้' });
+
+  await liveBridge.ensureRegistered(streamKey, item.sourceUrl, Boolean(item.transcodeH264));
+  liveBridge.proxyStream(req, res, `/api/frame.jpeg?src=${encodeURIComponent(streamKey)}`, { streamKey });
 });
 
 // ============================================================
@@ -321,6 +415,11 @@ app.get('/api/admin/bootstrap', adminGuard, (_req, res) => {
   });
 });
 
+app.get('/api/admin/live/status', adminGuard, async (_req, res) => {
+  const status = await liveBridge.checkHealth();
+  res.json({ ok: true, go2rtc: status });
+});
+
 app.put('/api/admin/settings', adminGuard, (req, res) => {
   if (typeof req.body?.siteTitle === 'string') {
     store.state.settings.siteTitle = req.body.siteTitle.trim().slice(0, 80) || 'ระบบจัดการหน้าจอโฆษณา';
@@ -441,9 +540,12 @@ app.delete('/api/admin/groups/:groupId', adminGuard, (req, res) => {
     }
   }
 
-  // Cleanup unused files
+  // Cleanup unused files & RTSP relay streams
   for (const item of removed.items || []) {
     if (item.filename) store.deleteUploadFileIfUnused(item.filename);
+    if (item.streamKind === 'rtsp' && item.streamKey) {
+      liveBridge.removeStream(item.streamKey).catch(() => {});
+    }
   }
 
   store.saveNow();
@@ -511,17 +613,64 @@ app.post('/api/admin/groups/:groupId/items/upload', adminGuard, upload.single('f
   res.status(201).json({ ok: true, item, group: syncEngine._buildAdminGroupView(group) });
 });
 
-app.post('/api/admin/groups/:groupId/items/special', adminGuard, (req, res) => {
+app.post('/api/admin/groups/:groupId/items/special', adminGuard, async (req, res) => {
   const group = store.getGroup(req.params.groupId);
   if (!group) return res.status(404).json({ error: 'ไม่พบกลุ่มหน้าจอ' });
 
   const b = req.body || {};
-  const type = b.type === 'webpage' ? 'webpage' : 'announcement';
-  const durationSec = Math.max(3, Math.min(3600, Math.round(Number(b.durationSec) || 12)));
+  const type = b.type === 'webpage' ? 'webpage' : b.type === 'livestream' ? 'livestream' : 'announcement';
+  const maxDur = type === 'livestream' ? 86400 : 3600;
+  const defaultDur = type === 'livestream' ? 60 : 12;
+  const durationSec = Math.max(3, Math.min(maxDur, Math.round(Number(b.durationSec) || defaultDur)));
   const now = Date.now();
 
   let item;
-  if (type === 'webpage') {
+  if (type === 'livestream') {
+    let parsed;
+    try {
+      parsed = parseLiveStreamInput(b.url, {
+        transcodeH264: Boolean(b.transcodeH264),
+        forceKind: b.streamKind
+      });
+    } catch (err) {
+      return res.status(400).json({ error: err.message });
+    }
+
+    if (parsed.streamKind === 'rtsp') {
+      const streamKey = `cam_${crypto.randomBytes(4).toString('hex')}`;
+      await liveBridge.registerStream(streamKey, parsed.sourceUrl, parsed.transcodeH264);
+      item = {
+        id: crypto.randomUUID(),
+        type: 'livestream',
+        streamKind: 'rtsp',
+        streamKey,
+        title: String(b.title || 'กล้องวงจรปิด (RTSP)').trim().slice(0, 100),
+        sourceUrl: parsed.sourceUrl,
+        displayUrl: parsed.displayUrl,
+        transcodeH264: parsed.transcodeH264,
+        url: `/api/live/rtsp/${encodeURIComponent(streamKey)}/stream.mp4`,
+        hlsUrl: `/api/live/rtsp/${encodeURIComponent(streamKey)}/stream.m3u8`,
+        snapshotUrl: `/api/live/rtsp/${encodeURIComponent(streamKey)}/frame.jpeg`,
+        durationSec,
+        enabled: true,
+        createdAt: now
+      };
+    } else {
+      item = {
+        id: crypto.randomUUID(),
+        type: 'livestream',
+        streamKind: parsed.streamKind,
+        title: String(b.title || (parsed.streamKind === 'youtube' ? 'ถ่ายทอดสด YouTube' : 'ถ่ายทอดสด (Live)')).trim().slice(0, 100),
+        sourceUrl: parsed.sourceUrl,
+        displayUrl: parsed.displayUrl,
+        url: parsed.playUrl,
+        videoId: parsed.videoId || undefined,
+        durationSec,
+        enabled: true,
+        createdAt: now
+      };
+    }
+  } else if (type === 'webpage') {
     const rawUrl = String(b.url || '').trim();
     if (!/^https?:\/\//i.test(rawUrl)) {
       return res.status(400).json({ error: 'URL ต้องขึ้นต้นด้วย http:// หรือ https://' });
@@ -564,7 +713,7 @@ app.post('/api/admin/groups/:groupId/items/special', adminGuard, (req, res) => {
   res.status(201).json({ ok: true, item, group: syncEngine._buildAdminGroupView(group) });
 });
 
-app.put('/api/admin/groups/:groupId/items/:itemId', adminGuard, (req, res) => {
+app.put('/api/admin/groups/:groupId/items/:itemId', adminGuard, async (req, res) => {
   const group = store.getGroup(req.params.groupId);
   if (!group) return res.status(404).json({ error: 'ไม่พบกลุ่มหน้าจอ' });
   const item = group.items.find((it) => it.id === req.params.itemId);
@@ -582,10 +731,43 @@ app.put('/api/admin/groups/:groupId/items/:itemId', adminGuard, (req, res) => {
   if (item.type === 'webpage' && typeof b.url === 'string' && /^https?:\/\//i.test(b.url.trim())) {
     item.url = b.url.trim();
   }
+  if (item.type === 'livestream') {
+    const nextUrl = typeof b.url === 'string' && b.url.trim() ? b.url.trim() : item.sourceUrl || item.url;
+    const nextTranscode = b.transcodeH264 !== undefined ? Boolean(b.transcodeH264) : Boolean(item.transcodeH264);
+    if (b.url !== undefined || b.transcodeH264 !== undefined) {
+      let parsed;
+      try {
+        parsed = parseLiveStreamInput(nextUrl, { transcodeH264: nextTranscode });
+      } catch (err) {
+        return res.status(400).json({ error: err.message });
+      }
+      if (item.streamKind === 'rtsp' && parsed.streamKind !== 'rtsp' && item.streamKey) {
+        liveBridge.removeStream(item.streamKey).catch(() => {});
+        delete item.streamKey;
+        delete item.hlsUrl;
+        delete item.snapshotUrl;
+      }
+      item.streamKind = parsed.streamKind;
+      item.sourceUrl = parsed.sourceUrl;
+      item.displayUrl = parsed.displayUrl;
+      item.transcodeH264 = parsed.transcodeH264;
+      if (parsed.streamKind === 'rtsp') {
+        if (!item.streamKey) item.streamKey = `cam_${crypto.randomBytes(4).toString('hex')}`;
+        item.url = `/api/live/rtsp/${encodeURIComponent(item.streamKey)}/stream.mp4`;
+        item.hlsUrl = `/api/live/rtsp/${encodeURIComponent(item.streamKey)}/stream.m3u8`;
+        item.snapshotUrl = `/api/live/rtsp/${encodeURIComponent(item.streamKey)}/frame.jpeg`;
+        await liveBridge.registerStream(item.streamKey, item.sourceUrl, item.transcodeH264);
+      } else {
+        item.url = parsed.playUrl;
+        item.videoId = parsed.videoId || undefined;
+      }
+    }
+  }
   if (b.durationSec !== undefined) {
     const d = Number(b.durationSec);
+    const maxDur = item.type === 'livestream' ? 86400 : 3600;
     if (Number.isFinite(d) && d >= 2) {
-      item.durationSec = Math.min(3600, Math.round(d));
+      item.durationSec = Math.min(maxDur, Math.round(d));
     }
   }
   if (typeof b.enabled === 'boolean') {
@@ -643,6 +825,9 @@ app.delete('/api/admin/groups/:groupId/items/:itemId', adminGuard, (req, res) =>
   const [removed] = group.items.splice(idx, 1);
   if (removed.filename) {
     store.deleteUploadFileIfUnused(removed.filename);
+  }
+  if (removed.streamKind === 'rtsp' && removed.streamKey) {
+    liveBridge.removeStream(removed.streamKey).catch(() => {});
   }
 
   const enabled = store.getEnabledItems(group);

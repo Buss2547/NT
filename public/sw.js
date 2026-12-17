@@ -1,12 +1,13 @@
 /* Service Worker: caches static player shell and uploaded images for offline resilience.
  * Intentionally bypasses Range requests & video streams so iOS Safari MP4 playback never breaks.
  */
-const CACHE_NAME = 'ad-signage-v6';
+const CACHE_NAME = 'ad-signage-v9';
 const IMAGE_CACHE = 'ad-signage-images-v1';
 const SHELL_URLS = [
   '/screen',
   '/screen.css',
   '/screen.js',
+  '/vendor/hls.min.js',
   '/icon.svg',
   '/manifest.webmanifest'
 ];
@@ -41,9 +42,9 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Never cache API, WebSocket, or video streams
+  // Never cache API, WebSocket, live streams, or video files
   if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/ws')) return;
-  if (/\.(mp4|webm|mov|m4v)$/i.test(url.pathname)) return;
+  if (/\.(mp4|webm|mov|m4v|m3u8|ts|m4s)$/i.test(url.pathname)) return;
 
   // Cache-first for uploaded images
   if (url.pathname.startsWith('/uploads/') && /\.(jpg|jpeg|png|webp|gif)$/i.test(url.pathname)) {

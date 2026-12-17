@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Prompt:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/admin.css?v=13" />
+  <link rel="stylesheet" href="/admin.css?v=14" />
 </head>
 <body>
   <!-- Single Sleek Sticky White Header (iHAVECPU Flagship Minimal Navbar) -->
@@ -198,9 +198,13 @@
               <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
               <span id="btnAddMediaLabel">เพิ่มรูป / วิดีโอ</span>
             </button>
+            <button id="btnOpenLive" type="button" class="btn btn-dark">
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
+              <span>ไลฟ์สด / กล้อง CCTV</span>
+            </button>
             <button id="btnOpenSpecial" type="button" class="btn btn-dark-outline">
               <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-              <span>สร้างป้ายประกาศ / เว็บ</span>
+              <span>ป้ายประกาศ / เว็บ</span>
             </button>
           </div>
         </div>
@@ -336,9 +340,10 @@
           <svg class="ic" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
-      <div class="modal-body">
-        <div class="pill-tabs">
-          <button type="button" class="pill-tab active" data-sp="announcement">ป้ายข้อความประกาศ</button>
+      <div class="modal-body settings-scroll">
+        <div class="pill-tabs pill-tabs-3">
+          <button type="button" class="pill-tab active" data-sp="announcement">ป้ายข้อความ</button>
+          <button type="button" class="pill-tab" data-sp="livestream">ไลฟ์สด / กล้อง CCTV</button>
           <button type="button" class="pill-tab" data-sp="webpage">หน้าเว็บ (URL)</button>
         </div>
 
@@ -373,6 +378,44 @@
             </div>
           </div>
           <button type="submit" class="btn btn-primary btn-block">เพิ่มป้ายข้อความ</button>
+        </form>
+
+        <form id="livestreamForm" class="sp-panel">
+          <div class="field">
+            <label for="liveTitle">ชื่อรายการ / ชื่อกล้อง</label>
+            <input id="liveTitle" type="text" placeholder="เช่น กล้องหน้าร้าน, ถ่ายทอดสด YouTube" maxlength="100" required />
+          </div>
+          <div class="field">
+            <div class="live-url-head">
+              <label for="liveUrl">ลิงก์ถ่ายทอดสด หรือลิงก์กล้อง RTSP</label>
+              <span id="liveKindBadge" class="live-detect-badge hidden"></span>
+            </div>
+            <input id="liveUrl" type="text" placeholder="rtsp://user:pass@192.168.1.50:554/... หรือ ลิงก์ YouTube / .m3u8" required />
+          </div>
+          <div id="liveTranscodeWrap" class="field hidden">
+            <label class="switch-row">
+              <input id="liveTranscodeH264" type="checkbox" />
+              <span class="switch-visual"></span>
+              <span>แปลงสัญญาณเป็น H.264/AAC (เปิดไว้หากกล้องเป็น H.265 แล้วจอดำ)</span>
+            </label>
+          </div>
+          <div class="field">
+            <label for="liveDuration">เวลาที่แสดงต่อรอบ (วินาที)</label>
+            <div class="duration-presets-row">
+              <input id="liveDuration" type="number" min="5" max="86400" value="60" required />
+              <button type="button" class="preset-chip" data-live-dur="30">30 วิ</button>
+              <button type="button" class="preset-chip" data-live-dur="60">1 นาที</button>
+              <button type="button" class="preset-chip" data-live-dur="300">5 นาที</button>
+              <button type="button" class="preset-chip" data-live-dur="1800">30 นาที</button>
+              <button type="button" class="preset-chip" data-live-dur="3600">1 ชม.</button>
+            </div>
+          </div>
+          <button id="btnSubmitLive" type="submit" class="btn btn-primary btn-block">เพิ่มไลฟ์สด / กล้องเข้าคิว</button>
+          <div class="tip-box" style="margin-top: 12px;">
+            <div><b>กล้องวงจรปิด (RTSP):</b> <code>rtsp://user:pass@IPกล้อง:554/Streaming/Channels/101</code> (แนะนำใช้ช่อง Main Stream เช่น <code>101</code> หรือ <code>subtype=0</code> เพื่อความคมชัด Full HD)</div>
+            <div><b>YouTube Live:</b> วางลิงก์ปกติ เช่น <code>https://youtube.com/watch?v=...</code> หรือ <code>https://youtu.be/...</code> ได้เลย (ระบบบังคับความคมชัด 1080p HD ให้อัตโนมัติ)</div>
+            <div><b>สตรีมสด HLS / กล้อง MJPEG:</b> วางลิงก์ <code>.m3u8</code> หรือ <code>.mjpg</code> ได้ทันที • หากต้องการเปิดแช่ยาวๆ ให้กด <b>หยุดชั่วคราว</b> ตอนกำลังฉายภาพสด</div>
+          </div>
         </form>
 
         <form id="webpageForm" class="sp-panel">
@@ -414,9 +457,20 @@
           <label for="editItemTitle">ชื่อรายการ</label>
           <input id="editItemTitle" type="text" maxlength="140" required />
         </div>
+        <div id="editItemUrlField" class="field hidden">
+          <label for="editItemUrl">ลิงก์ถ่ายทอดสด / URL</label>
+          <input id="editItemUrl" type="text" placeholder="rtsp://... หรือ https://..." />
+        </div>
+        <div id="editItemTranscodeField" class="field hidden">
+          <label class="switch-row">
+            <input id="editItemTranscode" type="checkbox" />
+            <span class="switch-visual"></span>
+            <span>แปลงภาพ H.264/AAC (สำหรับกล้อง H.265)</span>
+          </label>
+        </div>
         <div class="field">
           <label for="editItemDuration">เวลาที่แสดงบนหน้าจอ (วินาที)</label>
-          <input id="editItemDuration" type="number" min="2" max="3600" required />
+          <input id="editItemDuration" type="number" min="2" max="86400" required />
         </div>
         <label class="switch-row" style="margin-bottom: 18px;">
           <input id="editItemEnabled" type="checkbox" />
@@ -636,6 +690,6 @@
 
   <div id="toastContainer" class="toast-container"></div>
 
-  <script src="/admin.js?v=13"></script>
+  <script src="/admin.js?v=15"></script>
 </body>
 </html>

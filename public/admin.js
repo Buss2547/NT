@@ -69,6 +69,7 @@
   const quickFileInput = document.getElementById('quickFileInput');
   const btnAddMedia = document.getElementById('btnAddMedia');
   const btnAddMediaLabel = document.getElementById('btnAddMediaLabel');
+  const btnOpenLive = document.getElementById('btnOpenLive');
   const btnOpenSpecial = document.getElementById('btnOpenSpecial');
   const uploadBanner = document.getElementById('uploadBanner');
   const uploadBannerText = document.getElementById('uploadBannerText');
@@ -112,13 +113,26 @@
   const webTitle = document.getElementById('webTitle');
   const webUrl = document.getElementById('webUrl');
   const webDuration = document.getElementById('webDuration');
+  const livestreamForm = document.getElementById('livestreamForm');
+  const liveTitle = document.getElementById('liveTitle');
+  const liveUrl = document.getElementById('liveUrl');
+  const liveKindBadge = document.getElementById('liveKindBadge');
+  const liveTranscodeWrap = document.getElementById('liveTranscodeWrap');
+  const liveTranscodeH264 = document.getElementById('liveTranscodeH264');
+  const liveDuration = document.getElementById('liveDuration');
+  const btnSubmitLive = document.getElementById('btnSubmitLive');
 
   // Edit Item Modal
   const editItemForm = document.getElementById('editItemForm');
   const editItemId = document.getElementById('editItemId');
   const editItemTitle = document.getElementById('editItemTitle');
+  const editItemUrlField = document.getElementById('editItemUrlField');
+  const editItemUrl = document.getElementById('editItemUrl');
+  const editItemTranscodeField = document.getElementById('editItemTranscodeField');
+  const editItemTranscode = document.getElementById('editItemTranscode');
   const editItemDuration = document.getElementById('editItemDuration');
   const editItemEnabled = document.getElementById('editItemEnabled');
+  let editingItemType = '';
 
   // Branch Management & Reusable Modals
   const addBranchForm = document.getElementById('addBranchForm');
@@ -264,7 +278,9 @@
     megaphone: '<svg class="ic-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>',
     megaphoneSm: '<svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>',
     volOn: '<svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>',
-    volOff: '<svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>'
+    volOff: '<svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>',
+    cameraLg: '<svg class="ic-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>',
+    cameraSm: '<svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>'
   };
 
   function deviceIconSvg(deviceType) {
@@ -304,15 +320,62 @@
   });
 
   // Special Modal Sub-tabs
+  function selectSpecialTab(spName) {
+    document.querySelectorAll('.pill-tab').forEach((b) => {
+      b.classList.toggle('active', b.dataset.sp === spName);
+    });
+    document.querySelectorAll('.sp-panel').forEach((p) => p.classList.remove('active'));
+    const target =
+      spName === 'webpage'
+        ? webpageForm
+        : spName === 'livestream'
+          ? livestreamForm
+          : announcementForm;
+    if (target) target.classList.add('active');
+  }
+
   document.querySelectorAll('.pill-tab').forEach((btn) => {
+    btn.addEventListener('click', () => selectSpecialTab(btn.dataset.sp));
+  });
+
+  function detectLiveUrlKindClient(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return null;
+    if (/^rtsps?:\/\//i.test(s)) return { kind: 'rtsp', label: 'กล้องวงจรปิด (RTSP)' };
+    if (/youtube\.com|youtu\.be/i.test(s)) return { kind: 'youtube', label: 'YouTube Live (เต็มจออัตโนมัติ)' };
+    if (/\.m3u8(\?|#|$)/i.test(s)) return { kind: 'hls', label: 'สตรีมสด HLS (.m3u8)' };
+    if (/\.mjpg|\.mjpeg|mjpeg|videostream\.cgi|nphmotionjpeg/i.test(s)) return { kind: 'mjpeg', label: 'กล้อง MJPEG' };
+    if (/^https?:\/\//i.test(s)) return { kind: 'iframe', label: 'ลิงก์หน้าเว็บถ่ายทอดสด' };
+    return null;
+  }
+
+  function updateLiveUrlPreviewHint() {
+    if (!liveUrl || !liveKindBadge || !liveTranscodeWrap) return;
+    const detected = detectLiveUrlKindClient(liveUrl.value);
+    if (detected) {
+      liveKindBadge.textContent = detected.label;
+      liveKindBadge.classList.remove('hidden');
+      liveTranscodeWrap.classList.toggle('hidden', detected.kind !== 'rtsp');
+    } else {
+      liveKindBadge.classList.add('hidden');
+      liveTranscodeWrap.classList.add('hidden');
+    }
+  }
+  if (liveUrl) liveUrl.addEventListener('input', updateLiveUrlPreviewHint);
+
+  document.querySelectorAll('[data-live-dur]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      document.querySelectorAll('.pill-tab').forEach((b) => b.classList.remove('active'));
-      document.querySelectorAll('.sp-panel').forEach((p) => p.classList.remove('active'));
-      btn.classList.add('active');
-      const target = btn.dataset.sp === 'webpage' ? webpageForm : announcementForm;
-      target.classList.add('active');
+      if (liveDuration) liveDuration.value = btn.dataset.liveDur;
     });
   });
+
+  if (editItemUrl) {
+    editItemUrl.addEventListener('input', () => {
+      if (editingItemType === 'livestream' && editItemTranscodeField) {
+        editItemTranscodeField.classList.toggle('hidden', !/^rtsps?:\/\//i.test(editItemUrl.value.trim()));
+      }
+    });
+  }
 
   function updateAnnPreview() {
     annPreviewBox.className = `ann-mini-preview theme-${selectedTheme}`;
@@ -607,6 +670,21 @@
         vid.muted = true;
         vid.preload = 'metadata';
         npThumb.appendChild(vid);
+      } else if (active.type === 'livestream') {
+        if (active.streamKind === 'youtube' && active.videoId) {
+          const img = document.createElement('img');
+          const vidId = encodeURIComponent(active.videoId);
+          img.src = `https://img.youtube.com/vi/${vidId}/maxresdefault.jpg`;
+          img.onerror = () => {
+            if (!img.dataset.fb) {
+              img.dataset.fb = '1';
+              img.src = `https://img.youtube.com/vi/${vidId}/hqdefault.jpg`;
+            }
+          };
+          npThumb.appendChild(img);
+        } else {
+          npThumb.innerHTML = ICONS.cameraLg;
+        }
       } else if (active.type === 'announcement') {
         npThumb.classList.add(`theme-${active.bgTheme || 'ocean'}`);
         npThumb.innerHTML = ICONS.megaphone;
@@ -657,9 +735,17 @@
     return `${Math.max(1, Math.round(bytes / 1024))} KB`;
   }
 
-  function itemTypeLabel(type) {
+  function itemTypeLabel(type, item = null) {
     if (type === 'video') return 'วิดีโอ';
     if (type === 'image') return 'รูปภาพ';
+    if (type === 'livestream') {
+      const k = item && item.streamKind;
+      if (k === 'rtsp') return 'LIVE • กล้อง RTSP';
+      if (k === 'youtube') return 'LIVE • YouTube';
+      if (k === 'hls') return 'LIVE • HLS';
+      if (k === 'mjpeg') return 'LIVE • กล้อง MJPEG';
+      return 'LIVE • ถ่ายทอดสด';
+    }
     if (type === 'webpage') return 'หน้าเว็บ';
     return 'ป้ายประกาศ';
   }
@@ -732,6 +818,30 @@
         vid.muted = true;
         vid.preload = 'metadata';
         thumb.appendChild(vid);
+      } else if (item.type === 'livestream') {
+        if (item.streamKind === 'youtube' && item.videoId) {
+          const img = document.createElement('img');
+          const vidId = encodeURIComponent(item.videoId);
+          img.src = `https://img.youtube.com/vi/${vidId}/maxresdefault.jpg`;
+          img.onerror = () => {
+            if (!img.dataset.fb) {
+              img.dataset.fb = '1';
+              img.src = `https://img.youtube.com/vi/${vidId}/hqdefault.jpg`;
+            }
+          };
+          img.alt = item.title || 'YouTube Live';
+          img.loading = 'lazy';
+          thumb.appendChild(img);
+        } else {
+          const box = document.createElement('div');
+          box.className = 'live-card-thumb';
+          box.innerHTML = `${ICONS.cameraLg}<span class="live-card-thumb-badge"><span class="onair-dot"></span>${item.streamKind === 'rtsp' ? 'RTSP CAMERA' : (item.streamKind || 'LIVE').toUpperCase()}</span>`;
+          const sub = document.createElement('div');
+          sub.className = 'live-card-thumb-sub';
+          sub.textContent = item.displayUrl || item.url || '';
+          box.appendChild(sub);
+          thumb.appendChild(box);
+        }
       } else if (item.type === 'announcement') {
         thumb.classList.add(`theme-${item.bgTheme || 'ocean'}`);
         const txt = document.createElement('div');
@@ -797,11 +907,13 @@
           ? 'is-video'
           : item.type === 'image'
             ? 'is-image'
-            : item.type === 'webpage'
-              ? 'is-webpage'
-              : 'is-announcement';
+            : item.type === 'livestream'
+              ? 'is-livestream'
+              : item.type === 'webpage'
+                ? 'is-webpage'
+                : 'is-announcement';
       typeTag.className = `type-badge ${typeClass}`;
-      typeTag.textContent = itemTypeLabel(item.type);
+      typeTag.textContent = itemTypeLabel(item.type, item);
       metaRow.appendChild(typeTag);
 
       const metaLine = document.createElement('span');
@@ -954,6 +1066,8 @@
         vid.muted = true;
         vid.preload = 'metadata';
         th.appendChild(vid);
+      } else if (item.type === 'livestream') {
+        th.innerHTML = ICONS.cameraSm;
       } else if (item.type === 'announcement') {
         th.classList.add(`theme-${item.bgTheme || 'ocean'}`);
         th.innerHTML = ICONS.megaphoneSm;
@@ -1018,10 +1132,24 @@
   });
 
   function openEditItem(item) {
+    editingItemType = item.type || '';
     editItemId.value = item.id;
     editItemTitle.value = item.title || '';
     editItemDuration.value = String(item.durationSec || 10);
+    editItemDuration.max = item.type === 'livestream' ? '86400' : '3600';
     editItemEnabled.checked = item.enabled !== false;
+
+    const showUrl = item.type === 'livestream' || item.type === 'webpage';
+    if (editItemUrlField && editItemUrl) {
+      editItemUrlField.classList.toggle('hidden', !showUrl);
+      editItemUrl.required = showUrl;
+      editItemUrl.value = showUrl ? (item.sourceUrl || item.url || '') : '';
+    }
+    if (editItemTranscodeField && editItemTranscode) {
+      const isRtsp = item.type === 'livestream' && item.streamKind === 'rtsp';
+      editItemTranscodeField.classList.toggle('hidden', !isRtsp);
+      editItemTranscode.checked = Boolean(item.transcodeH264);
+    }
     openModal('editItemModal');
   }
 
@@ -1780,15 +1908,26 @@
   btnOpenShare.addEventListener('click', openShareModalForCurrent);
   btnShareFromScreens.addEventListener('click', openShareModalForCurrent);
 
-  btnOpenSpecial.addEventListener('click', () => {
+  function openSpecialModalOnTab(tabName) {
     const cur = getCurrentGroup();
+    const scopeLabel = cur && cur.id !== 'default' ? `ให้ "${cur.name}"` : '(ออกทุกสาขา)';
     specialModalTitle.textContent =
-      cur && cur.id !== 'default'
-        ? `เพิ่มป้ายข้อความให้ "${cur.name}"`
-        : 'เพิ่มป้ายข้อความหลัก (ออกทุกสาขา)';
+      tabName === 'livestream'
+        ? `เพิ่มไลฟ์สด / กล้อง CCTV ${scopeLabel}`
+        : `เพิ่มป้ายข้อความ / เว็บ ${scopeLabel}`;
+    selectSpecialTab(tabName);
     updateAnnPreview();
+    updateLiveUrlPreviewHint();
     openModal('specialModal');
-  });
+    if (tabName === 'livestream' && liveTitle) {
+      setTimeout(() => liveTitle.focus(), 60);
+    }
+  }
+
+  btnOpenSpecial.addEventListener('click', () => openSpecialModalOnTab('announcement'));
+  if (btnOpenLive) {
+    btnOpenLive.addEventListener('click', () => openSpecialModalOnTab('livestream'));
+  }
 
   btnOpenSettings.addEventListener('click', () => {
     populateSettingsForms();
@@ -1836,6 +1975,42 @@
     }
   });
 
+  if (livestreamForm) {
+    livestreamForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const g = getCurrentGroup();
+      if (!g) return;
+      if (btnSubmitLive) {
+        btnSubmitLive.disabled = true;
+        btnSubmitLive.textContent = 'กำลังเชื่อมต่อและเพิ่มสตรีม...';
+      }
+      try {
+        await api(`/api/admin/groups/${encodeURIComponent(g.id)}/items/special`, {
+          method: 'POST',
+          body: JSON.stringify({
+            type: 'livestream',
+            title: liveTitle.value.trim(),
+            url: liveUrl.value.trim(),
+            transcodeH264: Boolean(liveTranscodeH264 && liveTranscodeH264.checked),
+            durationSec: Number(liveDuration.value) || 60
+          })
+        });
+        livestreamForm.reset();
+        liveDuration.value = '60';
+        updateLiveUrlPreviewHint();
+        closeModal('specialModal');
+        toast(g.id === 'default' ? 'เพิ่มไลฟ์สด / กล้องออกทุกสาขาแล้ว' : `เพิ่มไลฟ์สด / กล้องให้ "${g.name}" แล้ว`);
+      } catch (err) {
+        toast(err.message, true);
+      } finally {
+        if (btnSubmitLive) {
+          btnSubmitLive.disabled = false;
+          btnSubmitLive.textContent = 'เพิ่มไลฟ์สด / กล้องเข้าคิว';
+        }
+      }
+    });
+  }
+
   webpageForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     const g = getCurrentGroup();
@@ -1865,13 +2040,21 @@
     const g = getCurrentGroup();
     if (!g) return;
     try {
+      const maxDur = editingItemType === 'livestream' ? 86400 : 3600;
+      const payload = {
+        title: editItemTitle.value.trim(),
+        durationSec: Math.max(2, Math.min(maxDur, Math.round(Number(editItemDuration.value) || 10))),
+        enabled: editItemEnabled.checked
+      };
+      if ((editingItemType === 'livestream' || editingItemType === 'webpage') && editItemUrl) {
+        payload.url = editItemUrl.value.trim();
+      }
+      if (editingItemType === 'livestream' && editItemTranscode) {
+        payload.transcodeH264 = editItemTranscode.checked;
+      }
       await api(`/api/admin/groups/${encodeURIComponent(g.id)}/items/${encodeURIComponent(editItemId.value)}`, {
         method: 'PUT',
-        body: JSON.stringify({
-          title: editItemTitle.value.trim(),
-          durationSec: Math.max(2, Math.min(3600, Math.round(Number(editItemDuration.value) || 10))),
-          enabled: editItemEnabled.checked
-        })
+        body: JSON.stringify(payload)
       });
       closeModal('editItemModal');
       toast('บันทึกการแก้ไขแล้ว');

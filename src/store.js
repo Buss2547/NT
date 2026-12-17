@@ -290,6 +290,19 @@ class Store {
       tickerSpeedSec = globalGroup.tickerSpeedSec;
     }
 
+    const safeItems = enabledItems.map((it) => {
+      if (it.type === 'livestream' && it.streamKind === 'rtsp' && it.streamKey) {
+        const { sourceUrl, ...rest } = it;
+        return {
+          ...rest,
+          url: `/api/live/rtsp/${encodeURIComponent(it.streamKey)}/stream.mp4`,
+          hlsUrl: `/api/live/rtsp/${encodeURIComponent(it.streamKey)}/stream.m3u8`,
+          snapshotUrl: `/api/live/rtsp/${encodeURIComponent(it.streamKey)}/frame.jpeg`
+        };
+      }
+      return it;
+    });
+
     return {
       id: group.id,
       name: group.name,
@@ -305,7 +318,7 @@ class Store {
       tickerEnabled,
       tickerText,
       tickerSpeedSec,
-      items: enabledItems,
+      items: safeItems,
       updatedAt: group.updatedAt
     };
   }

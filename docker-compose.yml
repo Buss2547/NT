@@ -1,14 +1,26 @@
 services:
+  go2rtc:
+    image: alexxit/go2rtc:latest
+    container_name: ad-signage-go2rtc
+    restart: unless-stopped
+    volumes:
+      - go2rtc_data:/config
+    networks:
+      - signage_net
+
   app:
     build: .
     container_name: ad-signage-app
     restart: unless-stopped
+    depends_on:
+      - go2rtc
     env_file:
       - .env
     environment:
       - PORT=3000
       - DATA_DIR=/app/data
       - UPLOADS_DIR=/app/uploads
+      - GO2RTC_URL=http://go2rtc:1984
     volumes:
       - ./data:/app/data
       - ./uploads:/app/uploads
@@ -41,6 +53,7 @@ services:
       - signage_net
 
 volumes:
+  go2rtc_data:
   caddy_data:
   caddy_config:
 

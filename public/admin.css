@@ -1514,6 +1514,48 @@ h1, h2, h3, h4 {
   color: var(--text-secondary);
 }
 
+.type-badge.is-livestream {
+  background: linear-gradient(135deg, var(--red-bright), var(--red));
+  color: #ffffff;
+}
+
+.live-card-thumb {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px;
+  text-align: center;
+  background: radial-gradient(circle at 20% 20%, rgba(239, 35, 60, 0.32), transparent 55%), linear-gradient(135deg, #10131a 0%, #1d2230 100%);
+  color: #ffffff;
+}
+
+.live-card-thumb-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(239, 35, 60, 0.92);
+  color: #ffffff;
+  font-family: 'Prompt', sans-serif;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.live-card-thumb-sub {
+  font-size: 0.74rem;
+  color: rgba(255, 255, 255, 0.68);
+  max-width: 90%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .media-meta-line {
   font-size: 0.76rem;
   color: var(--muted);
@@ -2260,7 +2302,7 @@ input[type='range'] {
   color: var(--dark);
 }
 
-/* Announcement Modal Helpers */
+/* Announcement & Live Stream Modal Helpers */
 .pill-tabs {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -2269,6 +2311,68 @@ input[type='range'] {
   padding: 4px;
   border-radius: 10px;
   margin-bottom: 14px;
+}
+
+.pill-tabs-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.live-url-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.live-url-head label {
+  margin-bottom: 0;
+}
+
+.live-detect-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--red-soft);
+  border: 1px solid var(--red-border);
+  color: var(--red-hover);
+  font-size: 0.73rem;
+  font-weight: 700;
+}
+
+.duration-presets-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.duration-presets-row input {
+  width: 112px;
+  flex-shrink: 0;
+}
+
+.preset-chip {
+  min-height: 36px;
+  padding: 4px 11px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.preset-chip:hover {
+  border-color: var(--red);
+  background: var(--red-soft);
+  color: var(--red-hover);
 }
 
 .pill-tab {

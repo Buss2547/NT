@@ -222,7 +222,7 @@ class SyncEngine {
     const group = this.store.getGroup(resolvedGroupId);
     this._send(ws, {
       type: 'WELCOME',
-      playerVersion: 'v7',
+      playerVersion: 'v10',
       serverTime: Date.now(),
       screen: {
         screenId,
