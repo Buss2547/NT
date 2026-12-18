@@ -83,7 +83,7 @@ function parseLiveStreamInput(rawInput, options = {}) {
       sourceUrl: rawUrl,
       displayUrl: rawUrl,
       videoId: ytId,
-      playUrl: `https://www.youtube.com/embed/${ytId}?autoplay=1&rel=0&modestbranding=1&playsinline=1&controls=0&enablejsapi=1&vq=hd1080&hd=1`,
+      playUrl: `https://www.youtube.com/embed/${ytId}?autoplay=1&controls=0&disablekb=1&fs=0&iv_load_policy=3&cc_load_policy=0&rel=0&modestbranding=1&playsinline=1&loop=1&playlist=${ytId}&enablejsapi=1&vq=hd1080&hd=1`,
       transcodeH264: false
     };
   }

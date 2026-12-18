@@ -13,6 +13,17 @@ function detectDeviceType(ua = '') {
   return 'Browser';
 }
 
+const AUTO_SLOT_NAME_RE = /^หน้าจอ #\d+$/;
+const DEFAULT_GEN_NAME_RE = /^(iPad|iPhone|Android|Windows PC|Mac|Linux|Browser) \([A-Z0-9-]{4,8}\)$/;
+const GHOST_SLOT_TTL_MS = 10 * 60 * 1000;        // 10 mins offline for auto-slot ("หน้าจอ #2")
+const GHOST_UNNAMED_TTL_MS = 2 * 60 * 60 * 1000; // 2 hours offline for default unnamed screens
+const GHOST_NAMED_TTL_MS = 14 * 24 * 60 * 60 * 1000; // 14 days offline for custom-named real TVs
+
+function isAutoDefaultName(name = '') {
+  const s = String(name || '').trim();
+  return !s || AUTO_SLOT_NAME_RE.test(s) || DEFAULT_GEN_NAME_RE.test(s);
+}
+
 class SyncEngine {
   constructor(store) {
     this.store = store;
@@ -20,6 +31,7 @@ class SyncEngine {
     this.screenClients = new Set();
     this._tickTimer = null;
     this._heartbeatTimer = null;
+    this._pruneTimer = null;
   }
 
   start() {
@@ -30,13 +42,21 @@ class SyncEngine {
 
     this._heartbeatTimer = setInterval(() => this._heartbeat(), 20000);
     this._heartbeatTimer.unref();
+
+    this._pruneTimer = setInterval(() => this.pruneGhostScreens(), 10 * 60 * 1000);
+    this._pruneTimer.unref();
+    // Run an initial ghost-screen cleanup shortly after startup
+    const bootPrune = setTimeout(() => this.pruneGhostScreens(), 5000);
+    bootPrune.unref();
   }
 
   stop() {
     if (this._tickTimer) clearInterval(this._tickTimer);
     if (this._heartbeatTimer) clearInterval(this._heartbeatTimer);
+    if (this._pruneTimer) clearInterval(this._pruneTimer);
     this._tickTimer = null;
     this._heartbeatTimer = null;
+    this._pruneTimer = null;
   }
 
   _send(ws, obj) {
@@ -50,33 +70,39 @@ class SyncEngine {
   }
 
   _tickGroups() {
-    const now = Date.now();
-    for (const group of this.store.state.groups) {
-      if (group.mode !== 'playing') continue;
-      const enabled = this.store.getEffectiveEnabledItems(group);
-      if (enabled.length === 0) continue;
+    try {
+      const now = Date.now();
+      const globalOverride = this.store.isGlobalBroadcastActive();
 
-      if (group.currentIndex >= enabled.length) {
-        group.currentIndex = 0;
-        group.itemStartedAt = now;
-        this.broadcastGroupState(group.id, { cascadeGlobal: false });
-        this.store.saveSoon();
-        continue;
-      }
+      for (const group of this.store.state.groups) {
+        if (globalOverride && group.id !== 'default') continue;
+        if (group.mode !== 'playing') continue;
+        const enabled = this.store.getEffectiveEnabledItems(group);
+        if (enabled.length === 0) continue;
 
-      const currentItem = enabled[group.currentIndex];
-      const durationMs = Math.max(2, Number(currentItem.durationSec) || 10) * 1000;
-      const elapsedMs = now - (group.itemStartedAt || now);
-
-      if (elapsedMs >= durationMs) {
-        if (enabled.length > 1) {
-          group.currentIndex = (group.currentIndex + 1) % enabled.length;
+        if (group.currentIndex >= enabled.length) {
+          group.currentIndex = 0;
+          group.itemStartedAt = now;
+          this.broadcastGroupState(group.id, { cascadeGlobal: false });
+          this.store.saveSoon();
+          continue;
         }
-        group.itemStartedAt = now;
-        // Normal playback timer advances each group independently (no forced cascade on every slide tick)
-        this.broadcastGroupState(group.id, { cascadeGlobal: false });
-        this.store.saveSoon(1000);
+
+        const currentItem = enabled[group.currentIndex];
+        const durationMs = Math.max(2, Number(currentItem.durationSec) || 10) * 1000;
+        const elapsedMs = now - (group.itemStartedAt || now);
+
+        if (elapsedMs >= durationMs) {
+          if (enabled.length > 1) {
+            group.currentIndex = (group.currentIndex + 1) % enabled.length;
+          }
+          group.itemStartedAt = now;
+          this.broadcastGroupState(group.id, { cascadeGlobal: false });
+          this.store.saveSoon(1000);
+        }
       }
+    } catch (err) {
+      console.error('[SyncEngine] _tickGroups error:', err);
     }
   }
 
@@ -117,6 +143,7 @@ class SyncEngine {
     this._send(ws, {
       type: 'ADMIN_SNAPSHOT',
       serverTime: Date.now(),
+      settings: this.store.state.settings,
       groups: this.store.state.groups.map((g) => this._buildAdminGroupView(g)),
       screens: this.listScreens()
     });
@@ -127,33 +154,42 @@ class SyncEngine {
     ws._isAlive = true;
 
     const existingRecord = this.store.state.screens[screenId];
+    const existingGroupValid = Boolean(existingRecord?.groupId && this.store.getGroup(existingRecord.groupId));
     const requestedValid = Boolean(requestedGroupId && this.store.getGroup(requestedGroupId));
-    const urlChangedFromInitial =
+    const urlExplicitlySwitched =
       explicitGroup &&
       requestedValid &&
-      existingRecord?.initialUrlGroup &&
+      existingRecord &&
+      requestedGroupId !== existingRecord.groupId &&
       requestedGroupId !== existingRecord.initialUrlGroup;
 
-    // Honor Admin's remote branch reassignment across TV reboots unless the TV's URL explicitly changed to a new branch
+    // Server-authoritative branch resolution:
+    // 1) If staff explicitly navigated to a brand-new ?group= URL different from both current & initial URL -> switch to it
+    // 2) If Admin previously assigned this screen -> ALWAYS preserve Admin's branch across TV reboots / power cycles
+    // 3) If screen already has a valid saved branch -> ALWAYS preserve it (never drop back to 'default' on /screen reconnect)
+    // 4) Otherwise honor requested group or fall back to 'default'
     let resolvedGroupId;
     let adminAssigned = Boolean(existingRecord?.adminAssigned);
     let initialUrlGroup = existingRecord?.initialUrlGroup || (explicitGroup && requestedValid ? requestedGroupId : null);
 
-    if (urlChangedFromInitial) {
+    if (urlExplicitlySwitched) {
       resolvedGroupId = requestedGroupId;
       adminAssigned = false;
       initialUrlGroup = requestedGroupId;
-    } else if (adminAssigned && existingRecord?.groupId && this.store.getGroup(existingRecord.groupId)) {
+    } else if (adminAssigned && existingGroupValid) {
       resolvedGroupId = existingRecord.groupId;
+    } else if (existingGroupValid) {
+      resolvedGroupId = existingRecord.groupId;
+      if (explicitGroup && requestedValid && !initialUrlGroup) {
+        initialUrlGroup = requestedGroupId;
+      }
     } else if (explicitGroup && requestedValid) {
       resolvedGroupId = requestedGroupId;
       initialUrlGroup = requestedGroupId;
-    } else if (requestedGroupId && requestedGroupId !== 'default' && requestedValid) {
+    } else if (requestedValid) {
       resolvedGroupId = requestedGroupId;
-    } else if (existingRecord?.groupId && this.store.getGroup(existingRecord.groupId)) {
-      resolvedGroupId = existingRecord.groupId;
     } else {
-      resolvedGroupId = requestedValid ? requestedGroupId : 'default';
+      resolvedGroupId = 'default';
     }
 
     const deviceType = detectDeviceType(userAgent);
@@ -174,6 +210,11 @@ class SyncEngine {
       currentItemId: null
     };
 
+    const isNewOrGroupChanged =
+      !existingRecord ||
+      existingRecord.groupId !== resolvedGroupId ||
+      existingRecord.name !== resolvedName;
+
     this.store.state.screens[screenId] = {
       screenId,
       name: resolvedName,
@@ -185,7 +226,11 @@ class SyncEngine {
       ip: ws._meta.ip,
       lastSeenAt: Date.now()
     };
-    this.store.saveSoon();
+    if (isNewOrGroupChanged) {
+      this.store.saveNow();
+    } else {
+      this.store.saveSoon();
+    }
 
     for (const other of this.screenClients) {
       if (other !== ws && other._meta?.screenId === screenId) {
@@ -196,6 +241,9 @@ class SyncEngine {
     }
 
     this.screenClients.add(ws);
+
+    // Auto-remove stale offline duplicate ghosts with the exact same name & deviceType
+    this._dedupeOfflineGhosts(screenId, resolvedName, deviceType);
 
     ws.on('pong', () => {
       ws._isAlive = true;
@@ -219,17 +267,16 @@ class SyncEngine {
       this.broadcastScreensToAdmins();
     });
 
-    const group = this.store.getGroup(resolvedGroupId);
     this._send(ws, {
       type: 'WELCOME',
-      playerVersion: 'v10',
+      playerVersion: 'v14',
       serverTime: Date.now(),
       screen: {
         screenId,
         name: resolvedName,
         groupId: resolvedGroupId
       },
-      group: group ? this.store.getSafeGroupPayload(group) : null
+      group: this.store.getScreenGroupPayload(resolvedGroupId)
     });
 
     this.broadcastScreensToAdmins();
@@ -289,18 +336,11 @@ class SyncEngine {
   _buildAdminGroupView(group) {
     const effective = this.store.getEffectiveEnabledItems(group);
     const safeIndex = effective.length > 0 ? group.currentIndex % effective.length : 0;
-    const globalGroup = this.store.getGlobalGroup();
-    const inheritedGlobalItems =
-      group.id !== 'default' && group.includeGlobal !== false && globalGroup
-        ? this.store.getOwnEnabledItems(globalGroup)
-        : [];
 
     return {
       ...group,
       isGlobal: group.id === 'default',
-      includeGlobal: group.id === 'default' ? true : group.includeGlobal !== false,
       effectiveItems: effective,
-      inheritedGlobalItems,
       enabledCount: effective.length,
       activeItemId: effective[safeIndex]?.id || null
     };
@@ -340,40 +380,141 @@ class SyncEngine {
 
   /**
    * Broadcasts updated playback state to screens in groupId (and admins).
-   * When cascadeGlobal=true and groupId==='default', also fans out the updated
-   * merged playlist to every branch that includes main ads!
+   * - When Global Master Broadcast is active and groupId === 'default', sends Main ads to EVERY connected screen!
+   * - When Global Master Broadcast is OFF, sends each screen its own branch (or Main fallback if branch is empty).
    */
-  broadcastGroupState(groupId, { cascadeGlobal = true } = {}) {
+  broadcastGroupState(groupId, { cascadeGlobal = true, forceResync = false } = {}) {
     const group = this.store.getGroup(groupId);
     if (!group) return;
 
     const now = Date.now();
-    const payload = {
-      type: 'STATE',
-      serverTime: now,
-      group: this.store.getSafeGroupPayload(group)
-    };
 
+    // Auto-disable Global Master Broadcast if the last Main Ad was deleted or hidden
+    if (groupId === 'default' && this.store.state.settings.globalBroadcastAll && !this.store.isGlobalBroadcastActive()) {
+      this.setGlobalBroadcastAll(false);
+      return;
+    }
+
+    const globalActive = this.store.isGlobalBroadcastActive();
+
+    if (globalActive && groupId === 'default') {
+      for (const ws of this.screenClients) {
+        if (!ws._meta) continue;
+        this._send(ws, {
+          type: 'STATE',
+          serverTime: now,
+          forceResync: Boolean(forceResync),
+          group: this.store.getScreenGroupPayload(ws._meta.groupId)
+        });
+      }
+      this.broadcastGroupToAdmins(group);
+      if (cascadeGlobal) {
+        for (const branch of this.store.state.groups) {
+          if (branch.id === 'default') continue;
+          this.broadcastGroupToAdmins(branch);
+        }
+      }
+      return;
+    }
+
+    if (globalActive && groupId !== 'default') {
+      this.broadcastGroupToAdmins(group);
+      return;
+    }
+
+    if (groupId === 'default') {
+      // Send to screens on 'default' AND any empty branch currently falling back to Main Ads
+      for (const ws of this.screenClients) {
+        if (!ws._meta) continue;
+        const assigned = this.store.getGroup(ws._meta.groupId);
+        const isDefaultOrEmptyFallback =
+          ws._meta.groupId === 'default' ||
+          !assigned ||
+          this.store.getOwnEnabledItems(assigned).length === 0;
+        if (isDefaultOrEmptyFallback) {
+          this._send(ws, {
+            type: 'STATE',
+            serverTime: now,
+            forceResync: Boolean(forceResync),
+            group: this.store.getScreenGroupPayload(ws._meta.groupId)
+          });
+        }
+      }
+      this.broadcastGroupToAdmins(group);
+
+      if (cascadeGlobal) {
+        for (const branch of this.store.state.groups) {
+          if (branch.id === 'default') continue;
+          this.broadcastGroupState(branch.id, { cascadeGlobal: false, forceResync });
+        }
+      }
+      return;
+    }
+
+    // Specific branch broadcast (uses getScreenGroupPayload so an empty branch gracefully falls back to Main)
+    const branchPayload = this.store.getScreenGroupPayload(groupId);
     for (const ws of this.screenClients) {
-      if (ws._meta?.groupId === groupId) {
-        this._send(ws, payload);
+      if (ws._meta?.groupId === groupId && branchPayload) {
+        this._send(ws, {
+          type: 'STATE',
+          serverTime: now,
+          forceResync: Boolean(forceResync),
+          group: branchPayload
+        });
       }
     }
 
     this.broadcastGroupToAdmins(group);
+  }
 
-    // Fan out main-ad changes to every branch that inherits global ads
-    if (cascadeGlobal && groupId === 'default') {
-      for (const branch of this.store.state.groups) {
-        if (branch.id === 'default' || branch.includeGlobal === false) continue;
-        const eff = this.store.getEffectiveEnabledItems(branch);
-        if (branch.currentIndex >= eff.length) {
-          branch.currentIndex = 0;
-          branch.itemStartedAt = now;
-        }
-        this.broadcastGroupState(branch.id, { cascadeGlobal: false });
-      }
+  broadcastSettingsToAdmins() {
+    const adminMsg = {
+      type: 'SETTINGS_UPDATED',
+      serverTime: Date.now(),
+      settings: this.store.state.settings
+    };
+    for (const ws of this.adminClients) {
+      this._send(ws, adminMsg);
     }
+  }
+
+  setGlobalBroadcastAll(enabled, { resetTimer = true } = {}) {
+    const next = Boolean(enabled);
+    const now = Date.now();
+    this.store.state.settings.globalBroadcastAll = next;
+
+    if (next) {
+      const globalGroup = this.store.getGlobalGroup();
+      if (globalGroup) {
+        globalGroup.mode = 'playing';
+        if (resetTimer) {
+          globalGroup.itemStartedAt = now;
+          globalGroup.pausedElapsedMs = 0;
+        }
+        globalGroup.updatedAt = now;
+      }
+      this.store.saveNow();
+      this.broadcastSettingsToAdmins();
+      this.broadcastGroupState('default', { cascadeGlobal: true, forceResync: true });
+    } else {
+      this.store.saveNow();
+      this.broadcastSettingsToAdmins();
+      // Immediately return every connected screen to its own assigned branch
+      for (const ws of this.screenClients) {
+        if (!ws._meta) continue;
+        const grpPayload = this.store.getScreenGroupPayload(ws._meta.groupId);
+        if (grpPayload) {
+          this._send(ws, {
+            type: 'STATE',
+            serverTime: now,
+            forceResync: true,
+            group: grpPayload
+          });
+        }
+      }
+      this.broadcastAllGroupsToAdmins();
+    }
+    return next;
   }
 
   broadcastGroupToAdmins(group) {
@@ -417,40 +558,40 @@ class SyncEngine {
     if (enabled.length === 0) return false;
 
     let targetIndex = 0;
-    let targetItemId = null;
     if (typeof itemIdOrIndex === 'number') {
       targetIndex = ((itemIdOrIndex % enabled.length) + enabled.length) % enabled.length;
-      targetItemId = enabled[targetIndex]?.id || null;
     } else {
       const idx = enabled.findIndex((it) => it.id === itemIdOrIndex);
       if (idx === -1) return false;
       targetIndex = idx;
-      targetItemId = enabled[idx].id;
     }
 
     const now = Date.now();
     group.currentIndex = targetIndex;
     group.itemStartedAt = now;
     group.pausedElapsedMs = 0;
+    group.mode = 'playing';
     group.updatedAt = now;
 
-    // If playing a Main Ad immediately from 'default', jump EVERY branch that includes main ads simultaneously!
-    if (groupId === 'default' && targetItemId) {
-      for (const branch of this.store.state.groups) {
-        if (branch.id === 'default' || branch.includeGlobal === false) continue;
-        const bEff = this.store.getEffectiveEnabledItems(branch);
-        const bIdx = bEff.findIndex((it) => it.id === targetItemId);
-        if (bIdx !== -1) {
-          branch.currentIndex = bIdx;
-          branch.itemStartedAt = now;
-          branch.pausedElapsedMs = 0;
-          branch.updatedAt = now;
-        }
-      }
+    // Playing from Main ('default') activates Global Broadcast so EVERY screen switches & stays synced!
+    if (groupId === 'default') {
+      const turnedOn = !this.store.state.settings.globalBroadcastAll;
+      this.store.state.settings.globalBroadcastAll = true;
+      this.store.saveSoon();
+      if (turnedOn) this.broadcastSettingsToAdmins();
+      this.broadcastGroupState('default', { cascadeGlobal: true, forceResync: true });
+      return true;
+    }
+
+    // Playing inside a specific branch automatically exits Global Broadcast so branch screens switch immediately!
+    if (this.store.state.settings.globalBroadcastAll) {
+      this.store.saveSoon();
+      this.setGlobalBroadcastAll(false);
+      return true;
     }
 
     this.store.saveSoon();
-    this.broadcastGroupState(groupId, { cascadeGlobal: groupId === 'default' });
+    this.broadcastGroupState(groupId, { cascadeGlobal: false, forceResync: true });
     return true;
   }
 
@@ -460,13 +601,30 @@ class SyncEngine {
     const enabled = this.store.getEffectiveEnabledItems(group);
     if (enabled.length === 0) return false;
 
+    const now = Date.now();
     const nextIdx = ((group.currentIndex + delta) % enabled.length + enabled.length) % enabled.length;
     group.currentIndex = nextIdx;
-    group.itemStartedAt = Date.now();
+    group.itemStartedAt = now;
     group.pausedElapsedMs = 0;
-    group.updatedAt = Date.now();
+    group.updatedAt = now;
+
+    if (groupId === 'default') {
+      const turnedOn = !this.store.state.settings.globalBroadcastAll;
+      this.store.state.settings.globalBroadcastAll = true;
+      this.store.saveSoon();
+      if (turnedOn) this.broadcastSettingsToAdmins();
+      this.broadcastGroupState('default', { cascadeGlobal: true, forceResync: true });
+      return true;
+    }
+
+    if (this.store.state.settings.globalBroadcastAll) {
+      this.store.saveSoon();
+      this.setGlobalBroadcastAll(false);
+      return true;
+    }
+
     this.store.saveSoon();
-    this.broadcastGroupState(groupId, { cascadeGlobal: false });
+    this.broadcastGroupState(groupId, { cascadeGlobal: false, forceResync: true });
     return true;
   }
 
@@ -489,6 +647,23 @@ class SyncEngine {
     };
 
     applyMode(group);
+
+    if (groupId === 'default') {
+      for (const branch of this.store.state.groups) {
+        if (branch.id === 'default') continue;
+        applyMode(branch);
+      }
+      this.store.saveSoon();
+      this.broadcastGroupState('default', { cascadeGlobal: true });
+      return true;
+    }
+
+    if (this.store.state.settings.globalBroadcastAll) {
+      this.store.saveSoon();
+      this.setGlobalBroadcastAll(false);
+      return true;
+    }
+
     this.store.saveSoon();
     this.broadcastGroupState(groupId, { cascadeGlobal: false });
     return true;
@@ -498,21 +673,31 @@ class SyncEngine {
     const group = this.store.getGroup(groupId);
     if (!group) return false;
     const now = Date.now();
+    const enabled = this.store.getEffectiveEnabledItems(group);
+    const safeIdx = enabled.length > 0 ? group.currentIndex % enabled.length : 0;
+
+    group.currentIndex = safeIdx;
     group.itemStartedAt = now;
+    group.pausedElapsedMs = 0;
     group.updatedAt = now;
 
-    // Resyncing from 'default' resyncs every branch inheriting main ads to slide 0 together!
     if (groupId === 'default') {
-      for (const branch of this.store.state.groups) {
-        if (branch.id === 'default' || branch.includeGlobal === false) continue;
-        branch.currentIndex = 0;
-        branch.itemStartedAt = now;
-        branch.updatedAt = now;
-      }
+      const turnedOn = !this.store.state.settings.globalBroadcastAll;
+      this.store.state.settings.globalBroadcastAll = true;
+      this.store.saveSoon();
+      if (turnedOn) this.broadcastSettingsToAdmins();
+      this.broadcastGroupState('default', { cascadeGlobal: true, forceResync: true });
+      return true;
+    }
+
+    if (this.store.state.settings.globalBroadcastAll) {
+      this.store.saveSoon();
+      this.setGlobalBroadcastAll(false);
+      return true;
     }
 
     this.store.saveSoon();
-    this.broadcastGroupState(groupId, { cascadeGlobal: groupId === 'default' });
+    this.broadcastGroupState(groupId, { cascadeGlobal: false, forceResync: true });
     return true;
   }
 
@@ -542,7 +727,7 @@ class SyncEngine {
         this._send(ws, { type: 'SCREEN_META', name, groupId: ws._meta.groupId });
       }
     }
-    this.store.saveSoon();
+    this.store.saveNow();
     this.broadcastScreensToAdmins();
     return true;
   }
@@ -554,6 +739,8 @@ class SyncEngine {
 
     rec.groupId = newGroupId;
     rec.adminAssigned = true;
+    const now = Date.now();
+    const payload = this.store.getScreenGroupPayload(newGroupId);
     for (const ws of this.screenClients) {
       if (ws._meta?.screenId === screenId) {
         ws._meta.groupId = newGroupId;
@@ -562,14 +749,17 @@ class SyncEngine {
           name: ws._meta.name,
           groupId: newGroupId
         });
-        this._send(ws, {
-          type: 'STATE',
-          serverTime: Date.now(),
-          group: this.store.getSafeGroupPayload(targetGroup)
-        });
+        if (payload) {
+          this._send(ws, {
+            type: 'STATE',
+            serverTime: now,
+            forceResync: true,
+            group: payload
+          });
+        }
       }
     }
-    this.store.saveSoon();
+    this.store.saveNow();
     this.broadcastScreensToAdmins();
     return true;
   }
@@ -584,9 +774,114 @@ class SyncEngine {
         } catch (_) {}
       }
     }
-    this.store.saveSoon();
+    this.store.saveNow();
     this.broadcastScreensToAdmins();
     return true;
+  }
+
+  _getOnlineScreenIds() {
+    const ids = new Set();
+    for (const ws of this.screenClients) {
+      if (ws.readyState === WebSocket.OPEN && ws._meta?.screenId) {
+        ids.add(ws._meta.screenId);
+      }
+    }
+    return ids;
+  }
+
+  _dedupeOfflineGhosts(activeScreenId, activeName, activeDeviceType) {
+    const onlineIds = this._getOnlineScreenIds();
+    const now = Date.now();
+    let removed = 0;
+
+    for (const [id, rec] of Object.entries(this.store.state.screens)) {
+      if (id === activeScreenId || onlineIds.has(id)) continue;
+      const sameIdentityGhost =
+        rec &&
+        rec.name === activeName &&
+        rec.deviceType === activeDeviceType;
+      const staleAutoSlot =
+        rec &&
+        AUTO_SLOT_NAME_RE.test(String(rec.name || '').trim()) &&
+        now - Number(rec.lastSeenAt || 0) >= GHOST_SLOT_TTL_MS;
+
+      if (sameIdentityGhost || staleAutoSlot) {
+        delete this.store.state.screens[id];
+        removed += 1;
+      }
+    }
+    if (removed > 0) {
+      this.store.saveNow();
+    }
+    return removed;
+  }
+
+  pruneGhostScreens(now = Date.now()) {
+    const onlineIds = this._getOnlineScreenIds();
+    let removed = 0;
+
+    // 1. Remove offline duplicates that share exact (name + deviceType) with a newer/online record
+    const grouped = new Map();
+    for (const rec of Object.values(this.store.state.screens)) {
+      if (!rec || !rec.screenId) continue;
+      const key = `${rec.deviceType || ''}|${rec.name || ''}`;
+      if (!grouped.has(key)) grouped.set(key, []);
+      grouped.get(key).push(rec);
+    }
+    for (const list of grouped.values()) {
+      if (list.length <= 1) continue;
+      list.sort((a, b) => {
+        const aOn = onlineIds.has(a.screenId) ? 1 : 0;
+        const bOn = onlineIds.has(b.screenId) ? 1 : 0;
+        if (aOn !== bOn) return bOn - aOn;
+        return Number(b.lastSeenAt || 0) - Number(a.lastSeenAt || 0);
+      });
+      for (let i = 1; i < list.length; i += 1) {
+        const dup = list[i];
+        if (!onlineIds.has(dup.screenId)) {
+          delete this.store.state.screens[dup.screenId];
+          removed += 1;
+        }
+      }
+    }
+
+    // 2. Auto-expire offline screens by smart TTL (unnamed ghosts: 2h, auto-slot: 10m, named real TVs: 14d)
+    for (const [id, rec] of Object.entries(this.store.state.screens)) {
+      if (onlineIds.has(id)) continue;
+      const offlineMs = now - Number(rec?.lastSeenAt || 0);
+      const name = String(rec?.name || '').trim();
+      const ttl = AUTO_SLOT_NAME_RE.test(name)
+        ? GHOST_SLOT_TTL_MS
+        : isAutoDefaultName(name)
+          ? GHOST_UNNAMED_TTL_MS
+          : GHOST_NAMED_TTL_MS;
+      if (offlineMs >= ttl) {
+        delete this.store.state.screens[id];
+        removed += 1;
+      }
+    }
+
+    if (removed > 0) {
+      this.store.saveNow();
+      this.broadcastScreensToAdmins();
+    }
+    return removed;
+  }
+
+  purgeOfflineScreens() {
+    const onlineIds = this._getOnlineScreenIds();
+    let removed = 0;
+    for (const id of Object.keys(this.store.state.screens)) {
+      if (!onlineIds.has(id)) {
+        delete this.store.state.screens[id];
+        removed += 1;
+      }
+    }
+    if (removed > 0) {
+      this.store.saveNow();
+      this.broadcastScreensToAdmins();
+    }
+    return removed;
   }
 }
 

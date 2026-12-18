@@ -69,7 +69,8 @@ function createDefaultState() {
     },
     settings: {
       siteTitle: process.env.SITE_TITLE || 'ระบบจัดการหน้าจอโฆษณา',
-      screenAccessKey: (process.env.SCREEN_ACCESS_KEY || '').trim()
+      screenAccessKey: (process.env.SCREEN_ACCESS_KEY || '').trim(),
+      globalBroadcastAll: false
     },
     groups: [
       {
@@ -142,7 +143,11 @@ class Store {
     const state = {
       version: 2,
       auth: { ...def.auth, ...(parsed.auth || {}) },
-      settings: { ...def.settings, ...(parsed.settings || {}) },
+      settings: {
+        ...def.settings,
+        ...(parsed.settings || {}),
+        globalBroadcastAll: Boolean(parsed.settings && parsed.settings.globalBroadcastAll)
+      },
       groups: Array.isArray(parsed.groups) && parsed.groups.length > 0 ? parsed.groups : def.groups,
       screens: parsed.screens && typeof parsed.screens === 'object' ? parsed.screens : {}
     };
@@ -184,6 +189,18 @@ class Store {
       g.tickerText = typeof g.tickerText === 'string' ? g.tickerText : '';
       g.tickerSpeedSec = Number.isFinite(g.tickerSpeedSec) ? Math.max(8, Math.min(90, g.tickerSpeedSec)) : 22;
       g.items = Array.isArray(g.items) ? g.items : [];
+    }
+
+    // Repair any orphaned screen.groupId pointing to a deleted branch
+    const validGroupIds = new Set(state.groups.map((g) => g.id));
+    for (const scr of Object.values(state.screens)) {
+      if (!scr || typeof scr !== 'object') continue;
+      if (!scr.groupId || !validGroupIds.has(scr.groupId)) {
+        scr.groupId = 'default';
+      }
+      if (scr.initialUrlGroup && !validGroupIds.has(scr.initialUrlGroup)) {
+        scr.initialUrlGroup = null;
+      }
     }
 
     if (shouldPersistAuth) {
@@ -240,26 +257,12 @@ class Store {
   /**
    * Returns the effective playable playlist for a group:
    * - For 'default' (Main): its own enabled items (scope = 'global')
-   * - For any branch: if includeGlobal !== false, merges Main enabled items + Branch enabled items
+   * - For any branch: its own enabled items cleanly (no hybrid mixing; Global Master Broadcast handles all-screens mode!)
    */
   getEffectiveEnabledItems(group) {
     if (!group) return [];
-    if (group.id === 'default') {
-      return this.getOwnEnabledItems(group).map((it) => ({ ...it, _scope: 'global' }));
-    }
-
-    const branchItems = this.getOwnEnabledItems(group).map((it) => ({ ...it, _scope: 'branch' }));
-    if (group.includeGlobal === false) {
-      return branchItems;
-    }
-
-    const globalGroup = this.getGlobalGroup();
-    const globalItems =
-      globalGroup && globalGroup.id !== group.id
-        ? this.getOwnEnabledItems(globalGroup).map((it) => ({ ...it, _scope: 'global' }))
-        : [];
-
-    return [...globalItems, ...branchItems];
+    const scope = group.id === 'default' ? 'global' : 'branch';
+    return this.getOwnEnabledItems(group).map((it) => ({ ...it, _scope: scope }));
   }
 
   // Backward-compatible alias
@@ -270,25 +273,6 @@ class Store {
   getSafeGroupPayload(group) {
     const enabledItems = this.getEffectiveEnabledItems(group);
     const safeIndex = enabledItems.length > 0 ? group.currentIndex % enabledItems.length : 0;
-
-    // Inherit main ticker if branch hasn't set its own ticker and includes global content
-    const globalGroup = this.getGlobalGroup();
-    let tickerEnabled = group.tickerEnabled;
-    let tickerText = group.tickerText;
-    let tickerSpeedSec = group.tickerSpeedSec;
-
-    if (
-      group.id !== 'default' &&
-      group.includeGlobal !== false &&
-      !tickerEnabled &&
-      globalGroup &&
-      globalGroup.tickerEnabled &&
-      globalGroup.tickerText
-    ) {
-      tickerEnabled = true;
-      tickerText = globalGroup.tickerText;
-      tickerSpeedSec = globalGroup.tickerSpeedSec;
-    }
 
     const safeItems = enabledItems.map((it) => {
       if (it.type === 'livestream' && it.streamKind === 'rtsp' && it.streamKey) {
@@ -307,7 +291,6 @@ class Store {
       id: group.id,
       name: group.name,
       isGlobal: group.id === 'default',
-      includeGlobal: group.id === 'default' ? true : group.includeGlobal !== false,
       mode: group.mode,
       currentIndex: safeIndex,
       itemStartedAt: group.itemStartedAt,
@@ -315,12 +298,57 @@ class Store {
       fitMode: group.fitMode,
       showClock: group.showClock,
       muted: group.muted,
-      tickerEnabled,
-      tickerText,
-      tickerSpeedSec,
+      tickerEnabled: group.tickerEnabled,
+      tickerText: group.tickerText,
+      tickerSpeedSec: group.tickerSpeedSec,
       items: safeItems,
       updatedAt: group.updatedAt
     };
+  }
+
+  isGlobalBroadcastActive() {
+    if (!this.state.settings.globalBroadcastAll) return false;
+    const globalGroup = this.getGlobalGroup();
+    return Boolean(globalGroup && this.getOwnEnabledItems(globalGroup).length > 0);
+  }
+
+  /**
+   * Returns the safe playback payload for a screen assigned to assignedGroupId.
+   * - When Global Master Broadcast is active: serves Main ('default') ads to EVERY screen.
+   * - When a branch has 0 enabled items: gracefully falls back to Main ('default') so screens never go black.
+   * - Always preserves the screen's assignedGroupId so reconnects never lose branch assignment.
+   */
+  getScreenGroupPayload(assignedGroupId) {
+    const assigned = this.getGroup(assignedGroupId) || this.getGlobalGroup();
+    if (!assigned) return null;
+    const globalGroup = this.getGlobalGroup();
+
+    if (this.isGlobalBroadcastActive() && globalGroup) {
+      const base = this.getSafeGroupPayload(globalGroup);
+      return {
+        ...base,
+        id: assigned.id,
+        name: 'โฆษณาหลัก (ออกทุกจอ)',
+        globalOverride: true
+      };
+    }
+
+    if (
+      assigned.id !== 'default' &&
+      this.getOwnEnabledItems(assigned).length === 0 &&
+      globalGroup &&
+      this.getOwnEnabledItems(globalGroup).length > 0
+    ) {
+      const base = this.getSafeGroupPayload(globalGroup);
+      return {
+        ...base,
+        id: assigned.id,
+        name: assigned.name,
+        fallbackGlobal: true
+      };
+    }
+
+    return this.getSafeGroupPayload(assigned);
   }
 
   deleteUploadFileIfUnused(filename) {

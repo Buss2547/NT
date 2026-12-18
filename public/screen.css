@@ -160,6 +160,11 @@ video.media-el::-webkit-media-controls-overlay-play-button {
   display: block;
 }
 
+/* Prevent mouse hover or accidental taps from pausing YouTube and showing center Play/Stop icon */
+.live-frame-yt {
+  pointer-events: none;
+}
+
 /* Announcement Slide Themes */
 .announcement-slide {
   width: 100%;

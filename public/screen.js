@@ -57,74 +57,46 @@
   }
 
   const tabToken = getTabToken();
-  let claimedSlotNum = null;
-  let slotLockTimer = null;
+  let claimedSlotNum = explicitSlot ? Number(explicitSlot) || 1 : 1;
 
-  function claimAutoSlot(groupSlug, minSlot = 1) {
-    const slug = groupSlug || 'default';
-    const now = Date.now();
-    for (let slot = minSlot; slot <= 20; slot += 1) {
-      const lockKey = `ad_signage_slot_lock_${slug}_${slot}`;
-      let taken = false;
-      try {
-        const raw = localStorage.getItem(lockKey);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed && parsed.token !== tabToken && now - Number(parsed.ts || 0) < 6000) {
-            taken = true;
-          }
-        }
-      } catch (_) {}
-      if (!taken) {
-        try {
-          localStorage.setItem(lockKey, JSON.stringify({ token: tabToken, ts: now }));
-        } catch (_) {}
-        return slot;
-      }
-    }
-    return minSlot;
-  }
-
-  function releaseClaimedSlot(groupSlug) {
-    if (!claimedSlotNum) return;
-    const lockKey = `ad_signage_slot_lock_${groupSlug || 'default'}_${claimedSlotNum}`;
+  function findLegacyScreenId(groupSlug) {
     try {
-      const raw = localStorage.getItem(lockKey);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && parsed.token === tabToken) {
-          localStorage.removeItem(lockKey);
+      const byGroup = localStorage.getItem(`ad_signage_screen_id_${groupSlug || 'default'}`);
+      if (byGroup) return byGroup;
+      const byDefault = localStorage.getItem('ad_signage_screen_id_default');
+      if (byDefault) return byDefault;
+      for (let i = 0; i < localStorage.length; i += 1) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith('ad_signage_screen_id_') && !k.includes('_slot')) {
+          const val = localStorage.getItem(k);
+          if (val) return val;
         }
       }
     } catch (_) {}
+    return null;
   }
 
-  function getOrCreateScreenId(groupSlug, forceMinSlot = 1) {
+  function getOrCreateScreenId(slotNum = 1) {
     if (explicitScreenId) {
       return explicitScreenId;
     }
-    const slug = groupSlug || 'default';
-    let key;
-    if (explicitSlot) {
-      key = explicitSlot === '1' ? `ad_signage_screen_id_${slug}` : `ad_signage_screen_id_${slug}_slot${explicitSlot}`;
-    } else {
-      releaseClaimedSlot(slug);
-      claimedSlotNum = claimAutoSlot(slug, forceMinSlot);
-      key = claimedSlotNum === 1 ? `ad_signage_screen_id_${slug}` : `ad_signage_screen_id_${slug}_slot${claimedSlotNum}`;
-      clearInterval(slotLockTimer);
-      slotLockTimer = setInterval(() => {
-        if (!claimedSlotNum) return;
-        const lockKey = `ad_signage_slot_lock_${slug}_${claimedSlotNum}`;
-        try {
-          localStorage.setItem(lockKey, JSON.stringify({ token: tabToken, ts: Date.now() }));
-        } catch (_) {}
-      }, 2000);
-    }
+    const safeSlot = Math.max(1, Math.min(20, Number(slotNum) || 1));
+    claimedSlotNum = safeSlot;
+    const key = safeSlot === 1 ? 'ad_signage_device_id' : `ad_signage_device_id_slot${safeSlot}`;
 
     let id = null;
     try {
       id = localStorage.getItem(key);
+      // Seamless one-time migration from legacy per-group key so existing TVs keep their name & branch!
+      if (!id && safeSlot === 1) {
+        const legacy = findLegacyScreenId(initialGroup);
+        if (legacy) {
+          id = legacy;
+          localStorage.setItem(key, id);
+        }
+      }
     } catch (_) {}
+
     if (!id) {
       id = generateId();
       try {
@@ -134,8 +106,38 @@
     return id;
   }
 
-  window.addEventListener('pagehide', () => releaseClaimedSlot(initialGroup));
-  window.addEventListener('beforeunload', () => releaseClaimedSlot(initialGroup));
+  function getStoredAssignedGroup(id) {
+    try {
+      return localStorage.getItem(`ad_signage_assigned_group_${id}`) || '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function saveStoredAssignedGroup(id, groupId) {
+    if (!id || !groupId) return;
+    try {
+      localStorage.setItem(`ad_signage_assigned_group_${id}`, groupId);
+    } catch (_) {}
+  }
+
+  // Real-time sibling-tab detector (prevents false slot-jumping on crash/reboot/sleep-wake)
+  let slotChannel = null;
+  let siblingConfirmed = false;
+  try {
+    if (typeof BroadcastChannel === 'function') {
+      slotChannel = new BroadcastChannel('ad_signage_player_slots');
+      slotChannel.onmessage = (ev) => {
+        const data = ev && ev.data;
+        if (!data || data.tabToken === tabToken) return;
+        if (data.type === 'SLOT_PING' && data.screenId === screenId) {
+          slotChannel.postMessage({ type: 'SLOT_PONG', screenId, tabToken });
+        } else if (data.type === 'SLOT_PONG' && data.screenId === screenId) {
+          siblingConfirmed = true;
+        }
+      };
+    }
+  } catch (_) {}
 
   function isIpadBrowser() {
     const ua = navigator.userAgent || '';
@@ -162,14 +164,16 @@
     } catch (_) {}
   }
 
-  let screenId = getOrCreateScreenId(initialGroup);
+  let screenId = getOrCreateScreenId(claimedSlotNum);
   const autoSlotHint =
-    !explicitScreenId && (explicitSlot && explicitSlot !== '1' ? explicitSlot : claimedSlotNum && claimedSlotNum > 1 ? String(claimedSlotNum) : '');
+    !explicitScreenId && (explicitSlot && explicitSlot !== '1' ? explicitSlot : claimedSlotNum > 1 ? String(claimedSlotNum) : '');
   let screenName =
     urlParams.get('name') ||
     getStoredScreenName(screenId) ||
     (autoSlotHint ? `หน้าจอ #${autoSlotHint}` : '');
-  let currentGroupId = initialGroup;
+  let currentGroupId = explicitGroupOnConnect
+    ? initialGroup
+    : getStoredAssignedGroup(screenId) || initialGroup;
   let screenKey = urlParams.get('key') || localStorage.getItem('ad_signage_screen_key') || '';
 
   if (urlParams.get('key')) {
@@ -180,7 +184,7 @@
   }
 
   // --- Runtime State ---
-  const PLAYER_VERSION = 'v10';
+  const PLAYER_VERSION = 'v14';
   // 1x1 pure black PNG poster prevents Android WebView from painting its giant default play-button icon
   const BLACK_POSTER =
     'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
@@ -276,23 +280,46 @@
     return !currentGroup || currentGroup.muted !== false;
   }
 
+  function sendYtCommand(iframe, func, args = []) {
+    if (!iframe || !iframe.contentWindow) return;
+    try {
+      iframe.contentWindow.postMessage(
+        JSON.stringify({ event: 'command', func, args }),
+        '*'
+      );
+    } catch (_) {}
+  }
+
+  function hideYtCaptions(iframe) {
+    sendYtCommand(iframe, 'setOption', ['captions', 'track', {}]);
+    sendYtCommand(iframe, 'setOption', ['cc', 'track', {}]);
+    sendYtCommand(iframe, 'unloadModule', ['captions']);
+    sendYtCommand(iframe, 'unloadModule', ['cc']);
+  }
+
   function updateAudioButton() {
     const shouldMute = getEffectiveMuted();
     if (activeVideo && !autoplayBlocked) {
       activeVideo.muted = shouldMute;
     }
     if (activeLayer && activeLayer._ytIframe && activeLayer._ytIframe.contentWindow) {
-      try {
-        activeLayer._ytIframe.contentWindow.postMessage(
-          JSON.stringify({ event: 'command', func: shouldMute ? 'mute' : 'unMute', args: [] }),
-          '*'
-        );
-      } catch (_) {}
+      if (shouldMute) {
+        sendYtCommand(activeLayer._ytIframe, 'mute');
+      } else if (!autoplayBlocked) {
+        activeLayer._ytUnmuteAttemptAt = Date.now();
+        sendYtCommand(activeLayer._ytIframe, 'unMute');
+        sendYtCommand(activeLayer._ytIframe, 'setVolume', [100]);
+      }
     }
-    const actuallyMuted = activeVideo ? activeVideo.muted : shouldMute;
+    const ytMuted = Boolean(activeLayer && activeLayer._ytIframe && (shouldMute || autoplayBlocked));
+    const actuallyMuted = activeVideo ? activeVideo.muted : activeLayer && activeLayer._ytIframe ? ytMuted : shouldMute;
     btnAudio.textContent = actuallyMuted ? '🔇 เปิดเสียง' : '🔊 ปิดเสียง';
     if (audioPrompt) {
-      const showPrompt = Boolean(autoplayBlocked && !shouldMute && activeVideo && activeVideo.muted);
+      const showPrompt = Boolean(
+        autoplayBlocked &&
+          !shouldMute &&
+          ((activeVideo && activeVideo.muted) || (activeLayer && activeLayer._ytIframe))
+      );
       audioPrompt.classList.toggle('hidden', !showPrompt);
     }
   }
@@ -303,6 +330,12 @@
     if (activeVideo) {
       activeVideo.muted = false;
       activeVideo.play().catch(() => {});
+    }
+    if (activeLayer && activeLayer._ytIframe) {
+      activeLayer._ytUnmuteAttemptAt = 0;
+      sendYtCommand(activeLayer._ytIframe, 'unMute');
+      sendYtCommand(activeLayer._ytIframe, 'setVolume', [100]);
+      sendYtCommand(activeLayer._ytIframe, 'playVideo');
     }
     updateAudioButton();
   }
@@ -315,7 +348,11 @@
   }
 
   stage.addEventListener('click', () => {
-    if (autoplayBlocked && !getEffectiveMuted() && activeVideo && activeVideo.muted) {
+    if (
+      autoplayBlocked &&
+      !getEffectiveMuted() &&
+      ((activeVideo && activeVideo.muted) || (activeLayer && activeLayer._ytIframe))
+    ) {
       unlockUnmutedAudio();
     }
     showHud();
@@ -532,6 +569,14 @@
       } catch (_) {}
       layer._video = null;
     }
+    if (layer._ytTimers) {
+      for (const tid of layer._ytTimers) clearTimeout(tid);
+      layer._ytTimers = null;
+    }
+    if (layer._ytInterval) {
+      clearInterval(layer._ytInterval);
+      layer._ytInterval = null;
+    }
     if (layer._iframe) {
       try {
         layer._iframe.src = 'about:blank';
@@ -665,12 +710,26 @@
         const wrap = document.createElement('div');
         wrap.className = 'live-frame-wrap';
         const iframe = document.createElement('iframe');
-        iframe.className = 'web-frame live-frame';
-        const muteParam = getEffectiveMuted() ? '1' : '0';
+        iframe.className = 'web-frame live-frame live-frame-yt';
+
+        // Extract videoId cleanly so both new and previously saved YouTube clips get loop + no-controls + HD params
+        let vidId = item.videoId || '';
+        if (!vidId && item.url) {
+          const m = String(item.url).match(/\/embed\/([A-Za-z0-9_-]{11})/);
+          if (m) vidId = m[1];
+        }
         const originParam = encodeURIComponent(window.location.origin);
-        const hasVq = /vq=/i.test(item.url);
-        const sep = item.url.includes('?') ? '&' : '?';
-        iframe.src = `${item.url}${sep}mute=${muteParam}&origin=${originParam}${hasVq ? '' : '&vq=hd1080&hd=1'}`;
+        if (vidId) {
+          // Always start muted for guaranteed instant autoplay with zero center Play/Stop icon; unMute cleanly after state=1 if audio is ON
+          iframe.src =
+            `https://www.youtube.com/embed/${encodeURIComponent(vidId)}` +
+            `?autoplay=1&mute=1&controls=0&disablekb=1&fs=0&iv_load_policy=3&cc_load_policy=0&rel=0&modestbranding=1&playsinline=1` +
+            `&loop=1&playlist=${encodeURIComponent(vidId)}&enablejsapi=1&vq=hd1080&hd=1&origin=${originParam}`;
+        } else {
+          const sep = item.url.includes('?') ? '&' : '?';
+          iframe.src = `${item.url}${sep}autoplay=1&mute=1&controls=0&disablekb=1&fs=0&iv_load_policy=3&cc_load_policy=0&origin=${originParam}&vq=hd1080&hd=1`;
+        }
+
         iframe.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen');
         iframe.setAttribute('allowfullscreen', '');
         iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
@@ -684,30 +743,46 @@
           iframe.style.transformOrigin = '0 0';
         }
 
-        const requestYtHd = () => {
+        const curtain = document.createElement('div');
+        curtain.className = 'video-curtain';
+        const pill = document.createElement('div');
+        pill.className = 'live-connecting-pill';
+        const dot = document.createElement('span');
+        dot.className = 'live-connecting-dot';
+        pill.appendChild(dot);
+        pill.appendChild(document.createTextNode('กำลังเริ่มเล่นวิดีโอ YouTube...'));
+        curtain.appendChild(pill);
+
+        layer._ytTimers = [];
+        layer._ytUnmuteTried = false;
+        layer._ytUnmuteAttemptAt = 0;
+        layer._ytPlaying = false;
+
+        const subscribeYtEvents = () => {
           if (!iframe.contentWindow) return;
           try {
             iframe.contentWindow.postMessage(JSON.stringify({ event: 'listening' }), '*');
-            iframe.contentWindow.postMessage(
-              JSON.stringify({ event: 'command', func: 'setPlaybackQualityRange', args: ['hd1080', 'highres'] }),
-              '*'
-            );
-            iframe.contentWindow.postMessage(
-              JSON.stringify({ event: 'command', func: 'setPlaybackQuality', args: ['hd1080'] }),
-              '*'
-            );
+            sendYtCommand(iframe, 'setPlaybackQualityRange', ['hd1080', 'highres']);
+            sendYtCommand(iframe, 'setPlaybackQuality', ['hd1080']);
+            hideYtCaptions(iframe);
+            if (!layer._ytPlaying) {
+              sendYtCommand(iframe, 'playVideo');
+            }
           } catch (_) {}
         };
+
         iframe.addEventListener('load', () => {
-          requestYtHd();
-          setTimeout(requestYtHd, 1500);
-          setTimeout(requestYtHd, 4000);
+          subscribeYtEvents();
+          layer._ytTimers.push(setTimeout(subscribeYtEvents, 700));
+          layer._ytTimers.push(setTimeout(subscribeYtEvents, 1800));
         });
 
         wrap.appendChild(iframe);
         layer.appendChild(wrap);
+        layer.appendChild(curtain);
         layer._iframe = iframe;
         layer._ytIframe = iframe;
+        layer._curtain = curtain;
       } else {
         const iframe = document.createElement('iframe');
         iframe.className = 'web-frame live-frame';
@@ -838,13 +913,19 @@
   function applyGroupState(group, forceResync = false) {
     if (!group) return;
     const prevMuted = currentGroup ? currentGroup.muted : undefined;
+    const groupChanged = Boolean(currentGroup && group.id && currentGroup.id !== group.id);
+    if (groupChanged) {
+      forceResync = true;
+      renderedSlideKey = null;
+    }
     currentGroup = group;
     currentGroupId = group.id || currentGroupId;
+    saveStoredAssignedGroup(screenId, currentGroupId);
     hudGroup.textContent = group.name || group.id;
 
-    // Cache latest playlist locally for offline resilience
+    // Cache latest playlist per-screen for offline resilience & instant reboot into right branch
     try {
-      localStorage.setItem(`ad_signage_cache_${currentGroupId}`, JSON.stringify(group));
+      localStorage.setItem(`ad_signage_cache_scr_${screenId}`, JSON.stringify(group));
     } catch (_) {}
 
     // Stage display options
@@ -1015,6 +1096,25 @@
 
         // Safety timeout: if a video takes unusually long, transition to black curtain (NEVER showing the white play poster!)
         pendingRevealTimer = setTimeout(revealNewLayer, 6500);
+      } else if (newLayer._ytIframe) {
+        const curtain = newLayer._curtain;
+        let ytLifted = false;
+        const liftYtCurtain = () => {
+          if (ytLifted) return;
+          ytLifted = true;
+          if (curtain) {
+            curtain.classList.add('lifted');
+            setTimeout(() => {
+              try { curtain.remove(); } catch (_) {}
+            }, 240);
+          }
+          revealNewLayer();
+        };
+        newLayer._liftYtCurtain = liftYtCurtain;
+        // Reveal slide immediately (behind black curtain) so YouTube starts buffering in an active visible viewport
+        requestAnimationFrame(revealNewLayer);
+        // Safety lift if YouTube postMessage is slow or blocked
+        newLayer._ytTimers.push(setTimeout(liftYtCurtain, 2800));
       } else if (newLayer._img) {
         const img = newLayer._img;
         if (img.complete && img.naturalWidth > 0) {
@@ -1042,6 +1142,78 @@
 
     updateAudioButton();
   }
+
+  // --- YouTube IFrame State Listener (prevents center Pause/Stop icon & handles unmute/loop cleanly) ---
+  window.addEventListener('message', (event) => {
+    if (!event.origin || !/youtube\.com$|youtube-nocookie\.com$/i.test(event.origin)) return;
+    let payload;
+    try {
+      payload = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
+    } catch (_) {
+      return;
+    }
+    if (!payload || typeof payload !== 'object') return;
+
+    const targetLayer =
+      activeLayer && activeLayer._ytIframe && activeLayer._ytIframe.contentWindow === event.source
+        ? activeLayer
+        : pendingLayer && pendingLayer._ytIframe && pendingLayer._ytIframe.contentWindow === event.source
+          ? pendingLayer
+          : null;
+    if (!targetLayer || !targetLayer._ytIframe) return;
+
+    if (payload.event === 'onApiChange') {
+      hideYtCaptions(targetLayer._ytIframe);
+      return;
+    }
+
+    const ytState =
+      payload.event === 'onStateChange'
+        ? payload.info
+        : payload.event === 'infoDelivery' && payload.info && typeof payload.info.playerState === 'number'
+          ? payload.info.playerState
+          : null;
+
+    if (ytState === null) return;
+
+    if (ytState === 1) {
+      // Playing cleanly! Disable any auto-enabled YouTube captions & lift black curtain
+      targetLayer._ytPlaying = true;
+      hideYtCaptions(targetLayer._ytIframe);
+      if (targetLayer._ytTimers) {
+        targetLayer._ytTimers.push(setTimeout(() => hideYtCaptions(targetLayer._ytIframe), 900));
+      }
+      if (typeof targetLayer._liftYtCurtain === 'function') {
+        setTimeout(() => {
+          if (targetLayer._liftYtCurtain) targetLayer._liftYtCurtain();
+        }, 250);
+      }
+      if (!targetLayer._ytUnmuteTried) {
+        targetLayer._ytUnmuteTried = true;
+        if (!getEffectiveMuted() && !autoplayBlocked) {
+          targetLayer._ytUnmuteAttemptAt = Date.now();
+          sendYtCommand(targetLayer._ytIframe, 'unMute');
+          sendYtCommand(targetLayer._ytIframe, 'setVolume', [100]);
+        }
+      }
+      updateAudioButton();
+    } else if (ytState === 2) {
+      // Paused! Check if browser blocked unMute right after we requested sound
+      if (targetLayer._ytUnmuteAttemptAt && Date.now() - targetLayer._ytUnmuteAttemptAt < 1800) {
+        targetLayer._ytUnmuteAttemptAt = 0;
+        autoplayBlocked = true;
+        sendYtCommand(targetLayer._ytIframe, 'mute');
+        sendYtCommand(targetLayer._ytIframe, 'playVideo');
+        updateAudioButton();
+      } else {
+        // Auto-resume so YouTube never sits stuck with a center Pause/Stop button
+        sendYtCommand(targetLayer._ytIframe, 'playVideo');
+      }
+    } else if (ytState === 0 || ytState === 5 || ytState === -1) {
+      // Ended / Cued / Unstarted -> auto-play immediately to loop cleanly with no center button
+      sendYtCommand(targetLayer._ytIframe, 'playVideo');
+    }
+  });
 
   // --- Video Playback Stall/Error Watchdog (24/7 Stability) ---
   setInterval(() => {
@@ -1123,9 +1295,11 @@
     }
   }
 
-  // --- Load Cached Group Immediately (fast startup) ---
+  // --- Load Cached Group Immediately (fast startup into exact last assigned branch) ---
   try {
-    const cachedRaw = localStorage.getItem(`ad_signage_cache_${currentGroupId}`);
+    const cachedRaw =
+      localStorage.getItem(`ad_signage_cache_scr_${screenId}`) ||
+      localStorage.getItem(`ad_signage_cache_${currentGroupId}`);
     if (cachedRaw) {
       const cached = JSON.parse(cachedRaw);
       if (cached && Array.isArray(cached.items) && cached.items.length > 0) {
@@ -1137,7 +1311,11 @@
   // --- HTTP Bootstrap & Polling Fallback ---
   async function fetchInitialHttp() {
     try {
-      const qs = screenKey ? `?key=${encodeURIComponent(screenKey)}` : '';
+      const q = new URLSearchParams();
+      if (screenKey) q.set('key', screenKey);
+      if (screenId) q.set('screenId', screenId);
+      if (explicitGroupOnConnect) q.set('explicitGroup', '1');
+      const qs = q.toString() ? `?${q.toString()}` : '';
       const res = await fetch(`/api/public/group/${encodeURIComponent(currentGroupId)}${qs}`, {
         cache: 'no-store'
       });
@@ -1151,6 +1329,17 @@
       const data = await res.json();
       if (data.serverTime) {
         clockOffsetMs = data.serverTime - Date.now();
+      }
+      if (data.screen) {
+        if (data.screen.name) {
+          screenName = data.screen.name;
+          hudName.textContent = screenName;
+          saveStoredScreenName(screenId, screenName);
+        }
+        if (data.screen.groupId) {
+          currentGroupId = data.screen.groupId;
+          saveStoredAssignedGroup(screenId, currentGroupId);
+        }
       }
       if (data.group) {
         applyGroupState(data.group, true);
@@ -1220,14 +1409,25 @@
 
     const wsUrl = `${proto}//${window.location.host}/ws?${params.toString()}`;
 
+    if (ws) {
+      const prevWs = ws;
+      ws = null;
+      try {
+        prevWs.close();
+      } catch (_) {}
+    }
+
+    let thisWs;
     try {
-      ws = new WebSocket(wsUrl);
+      thisWs = new WebSocket(wsUrl);
+      ws = thisWs;
     } catch (_) {
       scheduleReconnect();
       return;
     }
 
-    ws.onopen = () => {
+    thisWs.onopen = () => {
+      if (thisWs !== ws) return;
       reconnectDelay = 1200;
       lastWsActivityAt = Date.now();
       setOnlineUI(true);
@@ -1240,7 +1440,8 @@
       heartbeatTimer = setInterval(sendHeartbeat, 12000);
     };
 
-    ws.onmessage = (event) => {
+    thisWs.onmessage = (event) => {
+      if (thisWs !== ws) return;
       lastWsActivityAt = Date.now();
       let msg;
       try {
@@ -1284,8 +1485,10 @@
         if (msg.screen) {
           screenName = msg.screen.name || screenName;
           currentGroupId = msg.screen.groupId || currentGroupId;
+          explicitGroupOnConnect = false;
           hudName.textContent = screenName || 'หน้าจอโฆษณา';
           saveStoredScreenName(screenId, screenName);
+          saveStoredAssignedGroup(screenId, currentGroupId);
         }
         if (msg.group) {
           applyGroupState(msg.group, true);
@@ -1298,7 +1501,7 @@
           clockOffsetMs = msg.serverTime - Date.now();
         }
         if (msg.group) {
-          applyGroupState(msg.group, false);
+          applyGroupState(msg.group, Boolean(msg.forceResync));
         }
         return;
       }
@@ -1312,11 +1515,14 @@
         if (msg.groupId) {
           currentGroupId = msg.groupId;
           explicitGroupOnConnect = false;
+          saveStoredAssignedGroup(screenId, msg.groupId);
           try {
             const u = new URL(window.location.href);
-            if (msg.groupId === 'default') u.searchParams.delete('group');
-            else u.searchParams.set('group', msg.groupId);
-            window.history.replaceState(null, '', u.toString());
+            if (u.searchParams.has('group')) {
+              if (msg.groupId === 'default') u.searchParams.delete('group');
+              else u.searchParams.set('group', msg.groupId);
+              window.history.replaceState(null, '', u.toString());
+            }
           } catch (_) {}
         }
         return;
@@ -1327,29 +1533,55 @@
       }
     };
 
-    ws.onclose = (ev) => {
+    thisWs.onclose = (ev) => {
+      if (thisWs !== ws) return;
       clearInterval(timeSyncTimer);
       clearInterval(heartbeatTimer);
       setOnlineUI(false);
-      // 4000 = another tab used the same screenId; auto-pick next free slot if not pinned explicitly
-      if (ev.code === 4000 && !explicitScreenId && !explicitSlot) {
-        const nextMin = Math.min(20, (claimedSlotNum || 1) + 1);
-        screenId = getOrCreateScreenId(initialGroup, nextMin);
-        screenName = getStoredScreenName(screenId) || `หน้าจอ #${claimedSlotNum || nextMin}`;
+      // 4000 = replaced by newer connection; ONLY bump slot if a live sibling tab actually confirms via BroadcastChannel!
+      if (ev.code === 4000 && !explicitScreenId && !explicitSlot && slotChannel) {
+        siblingConfirmed = false;
+        try {
+          slotChannel.postMessage({ type: 'SLOT_PING', screenId, tabToken });
+        } catch (_) {}
+        setTimeout(() => {
+          if (siblingConfirmed) {
+            const nextSlot = Math.min(20, (claimedSlotNum || 1) + 1);
+            screenId = getOrCreateScreenId(nextSlot);
+            screenName = getStoredScreenName(screenId) || `หน้าจอ #${claimedSlotNum}`;
+            currentGroupId = getStoredAssignedGroup(screenId) || currentGroupId;
+          }
+          scheduleReconnect();
+        }, 160);
+        return;
       }
-      // 4001 = removed by admin, still allow reconnect if kept open
       if (ev.code === 1006 && !currentGroup) {
         fetchInitialHttp();
       }
       scheduleReconnect();
     };
 
-    ws.onerror = () => {
+    thisWs.onerror = () => {
+      if (thisWs !== ws) return;
       try {
-        ws.close();
+        thisWs.close();
       } catch (_) {}
     };
   }
+
+  // Reconnect immediately when TV/iPad wakes from sleep or Wi-Fi returns
+  window.addEventListener('online', () => {
+    if (!wsConnected) {
+      reconnectDelay = 1000;
+      connectWebSocket();
+    }
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && !wsConnected) {
+      reconnectDelay = 1000;
+      connectWebSocket();
+    }
+  });
 
   function scheduleReconnect() {
     if (reconnectTimer) return;

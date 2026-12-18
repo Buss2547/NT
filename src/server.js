@@ -186,14 +186,34 @@ app.get('/api/public/group/:groupId', (req, res) => {
   if (!verifyScreenKey(req, store)) {
     return res.status(403).json({ error: 'รหัสผ่านเข้าดูหน้าจอ (Screen Key) ไม่ถูกต้อง', keyRequired: true });
   }
-  const group = store.getGroup(req.params.groupId) || store.state.groups[0];
+  const reqScreenId = typeof req.query.screenId === 'string' ? req.query.screenId.trim().slice(0, 64) : '';
+  const explicitGroup = req.query.explicitGroup === '1';
+  const savedScreen = reqScreenId ? store.state.screens[reqScreenId] : null;
+  const savedGroupValid = Boolean(savedScreen?.groupId && store.getGroup(savedScreen.groupId));
+
+  let targetGroupId = req.params.groupId;
+  if (savedScreen && savedGroupValid) {
+    const urlSwitched =
+      explicitGroup &&
+      store.getGroup(req.params.groupId) &&
+      req.params.groupId !== savedScreen.groupId &&
+      req.params.groupId !== savedScreen.initialUrlGroup;
+    if (!urlSwitched) {
+      targetGroupId = savedScreen.groupId;
+    }
+  }
+
+  const group = store.getGroup(targetGroupId) || store.state.groups[0];
   if (!group) {
     return res.status(404).json({ error: 'ไม่พบกลุ่มหน้าจอ' });
   }
   res.json({
     serverTime: Date.now(),
     siteTitle: store.state.settings.siteTitle,
-    group: store.getSafeGroupPayload(group)
+    screen: savedScreen
+      ? { screenId: savedScreen.screenId, name: savedScreen.name, groupId: group.id }
+      : null,
+    group: store.getScreenGroupPayload(group.id)
   });
 });
 
@@ -427,7 +447,12 @@ app.put('/api/admin/settings', adminGuard, (req, res) => {
   if (typeof req.body?.screenAccessKey === 'string') {
     store.state.settings.screenAccessKey = req.body.screenAccessKey.trim().slice(0, 64);
   }
+  if (typeof req.body?.globalBroadcastAll === 'boolean') {
+    syncEngine.setGlobalBroadcastAll(req.body.globalBroadcastAll);
+    return res.json({ ok: true, settings: store.state.settings });
+  }
   store.saveNow();
+  syncEngine.broadcastSettingsToAdmins();
   res.json({ ok: true, settings: store.state.settings });
 });
 
@@ -490,32 +515,52 @@ app.put('/api/admin/groups/:groupId', adminGuard, (req, res) => {
       group.pausedElapsedMs = 0;
     }
   }
+  const updatedFields = {};
   if (b.transition === 'fade' || b.transition === 'none') {
     group.transition = b.transition;
+    updatedFields.transition = b.transition;
   }
   if (b.fitMode === 'contain' || b.fitMode === 'cover') {
     group.fitMode = b.fitMode;
+    updatedFields.fitMode = b.fitMode;
   }
   if (typeof b.showClock === 'boolean') {
     group.showClock = b.showClock;
+    updatedFields.showClock = b.showClock;
   }
   if (typeof b.muted === 'boolean') {
     group.muted = b.muted;
+    updatedFields.muted = b.muted;
   }
   if (typeof b.tickerEnabled === 'boolean') {
     group.tickerEnabled = b.tickerEnabled;
+    updatedFields.tickerEnabled = b.tickerEnabled;
   }
   if (typeof b.tickerText === 'string') {
     group.tickerText = b.tickerText.slice(0, 500);
+    updatedFields.tickerText = group.tickerText;
   }
   if (b.tickerSpeedSec !== undefined) {
     const spd = Number(b.tickerSpeedSec);
     if (Number.isFinite(spd)) {
       group.tickerSpeedSec = Math.max(8, Math.min(90, Math.round(spd)));
+      updatedFields.tickerSpeedSec = group.tickerSpeedSec;
     }
   }
 
-  group.updatedAt = Date.now();
+  const now = Date.now();
+  group.updatedAt = now;
+
+  // When changing display/audio/clock/ticker controls from Main ('default'),
+  // propagate those updated settings to ALL branches immediately!
+  if (group.id === 'default' && Object.keys(updatedFields).length > 0) {
+    for (const branch of store.state.groups) {
+      if (branch.id === 'default') continue;
+      Object.assign(branch, updatedFields);
+      branch.updatedAt = now;
+    }
+  }
+
   store.saveNow();
   syncEngine.broadcastGroupState(group.id);
   res.json({ ok: true, group: syncEngine._buildAdminGroupView(group) });
@@ -770,6 +815,7 @@ app.put('/api/admin/groups/:groupId/items/:itemId', adminGuard, async (req, res)
       item.durationSec = Math.min(maxDur, Math.round(d));
     }
   }
+  const now = Date.now();
   if (typeof b.enabled === 'boolean') {
     item.enabled = b.enabled;
   }
@@ -777,9 +823,9 @@ app.put('/api/admin/groups/:groupId/items/:itemId', adminGuard, async (req, res)
   const enabled = store.getEnabledItems(group);
   if (group.currentIndex >= enabled.length) {
     group.currentIndex = 0;
-    group.itemStartedAt = Date.now();
+    group.itemStartedAt = now;
   }
-  group.updatedAt = Date.now();
+  group.updatedAt = now;
   store.saveNow();
   syncEngine.broadcastGroupState(group.id);
 
@@ -822,6 +868,7 @@ app.delete('/api/admin/groups/:groupId/items/:itemId', adminGuard, (req, res) =>
   const idx = group.items.findIndex((it) => it.id === req.params.itemId);
   if (idx === -1) return res.status(404).json({ error: 'ไม่พบรายการสื่อ' });
 
+  const now = Date.now();
   const [removed] = group.items.splice(idx, 1);
   if (removed.filename) {
     store.deleteUploadFileIfUnused(removed.filename);
@@ -833,9 +880,9 @@ app.delete('/api/admin/groups/:groupId/items/:itemId', adminGuard, (req, res) =>
   const enabled = store.getEnabledItems(group);
   if (group.currentIndex >= enabled.length) {
     group.currentIndex = 0;
-    group.itemStartedAt = Date.now();
+    group.itemStartedAt = now;
   }
-  group.updatedAt = Date.now();
+  group.updatedAt = now;
   store.saveNow();
   syncEngine.broadcastGroupState(group.id);
 
@@ -903,6 +950,11 @@ app.put('/api/admin/screens/:screenId', adminGuard, (req, res) => {
 app.post('/api/admin/screens/:screenId/reload', adminGuard, (req, res) => {
   syncEngine.reloadScreen(req.params.screenId);
   res.json({ ok: true });
+});
+
+app.delete('/api/admin/screens/offline', adminGuard, (_req, res) => {
+  const removed = syncEngine.purgeOfflineScreens();
+  res.json({ ok: true, removed, screens: syncEngine.listScreens() });
 });
 
 app.delete('/api/admin/screens/:screenId', adminGuard, (req, res) => {
