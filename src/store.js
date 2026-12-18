@@ -75,7 +75,7 @@ function createDefaultState() {
     groups: [
       {
         id: 'default',
-        name: 'โฆษณาหลัก (ออกทุกสาขา)',
+        name: 'สาขาหลักสกลนคร',
         isGlobal: true,
         includeGlobal: true,
         mode: 'playing', // 'playing' | 'paused'
@@ -174,8 +174,8 @@ class Store {
 
     for (const g of state.groups) {
       g.isGlobal = g.id === 'default';
-      if (g.isGlobal && g.name === 'ทุกหน้าจอหลัก (Main Group)') {
-        g.name = 'โฆษณาหลัก (ออกทุกสาขา)';
+      if (g.isGlobal && (g.name === 'ทุกหน้าจอหลัก (Main Group)' || g.name === 'โฆษณาหลัก (ออกทุกสาขา)')) {
+        g.name = 'สาขาหลักสกลนคร';
       }
       g.includeGlobal = g.isGlobal ? true : g.includeGlobal !== false;
       g.mode = g.mode === 'paused' ? 'paused' : 'playing';
@@ -328,7 +328,7 @@ class Store {
       return {
         ...base,
         id: assigned.id,
-        name: 'โฆษณาหลัก (ออกทุกจอ)',
+        name: 'สาขาหลักสกลนคร (ออกทุกจอ)',
         globalOverride: true
       };
     }

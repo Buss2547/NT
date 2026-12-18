@@ -7,377 +7,265 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="AdScreen" />
   <meta name="theme-color" content="#2563eb" />
-  <title>ศูนย์ควบคุมหน้าจอโฆษณา | ONE NT AdScreen</title>
+  <title>AdScreen | จัดการหน้าจอโฆษณา</title>
   <link rel="icon" type="image/svg+xml" href="/icon.svg?v=6" />
   <link rel="apple-touch-icon" href="/icon.svg?v=6" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Prompt:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/admin.css?v=31" />
+  <link rel="stylesheet" href="/admin.css?v=38" />
 </head>
 <body>
-  <!-- Executive App Shell: Left Command Sidebar + Right Workspace -->
-  <div class="app-shell">
-    <!-- ===================================================== -->
-    <!-- LEFT EXECUTIVE SIDEBAR                                -->
-    <!-- ===================================================== -->
-    <aside class="sidebar" aria-label="แถบนำทางหลัก">
-      <div class="sidebar-top-bar" aria-hidden="true"></div>
-
-      <!-- Brand Identity -->
-      <div class="sidebar-brand">
-        <div class="brand-emblem">
-          <img src="/icon.svg?v=6" alt="AdScreen" class="brand-icon" />
+  <!-- ===================================================== -->
+  <!-- SINGLE CLEAN TOP BAR (No Sidebar!)                    -->
+  <!-- ===================================================== -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-logo">
+          <img src="/icon.svg?v=6" alt="AdScreen" />
         </div>
-        <div class="brand-meta">
-          <div class="brand-title-row">
-            <h1 id="siteTitleEl">ระบบจัดการหน้าจอโฆษณา</h1>
-          </div>
-          <div class="brand-sub-row">
-            <span class="brand-badge">ONE NT</span>
-            <span class="conn-chip">
-              <span id="wsDot" class="dot"></span>
-              <span id="wsText">กำลังเชื่อมต่อ...</span>
-            </span>
-          </div>
+        <div class="brand-text">
+          <h1 id="siteTitleEl">AdScreen</h1>
+          <span class="brand-status">
+            <span id="wsDot" class="dot"></span>
+            <span id="wsText">กำลังเชื่อม...</span>
+          </span>
         </div>
       </div>
 
-      <!-- Primary Views Navigation -->
-      <div class="sidebar-group">
-        <div class="sidebar-group-label">เมนูหลัก</div>
-        <nav class="mode-switch" role="tablist" aria-label="เมนูหลัก">
-          <button type="button" class="mode-btn active" data-view="ads">
-            <span class="nav-ic-wrap">
-              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><polygon points="10 9 15 12 10 15 10 9" fill="currentColor" stroke="none"/></svg>
-            </span>
-            <span class="nav-text">คิวโฆษณา &amp; ควบคุม</span>
-            <span id="badgeAdsCount" class="count-pill">0</span>
-          </button>
-          <button type="button" class="mode-btn" data-view="screens">
-            <span class="nav-ic-wrap">
-              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-            </span>
-            <span class="nav-text">หน้าจอที่เชื่อมต่อ</span>
-            <span id="badgeScreensCount" class="count-pill count-pill-live">0</span>
-          </button>
-        </nav>
-      </div>
-
-      <!-- Branches Directory inside Sidebar -->
-      <div class="sidebar-group sidebar-branches-group">
-        <div class="sidebar-group-head">
-          <span class="sidebar-group-label">สาขา / กลุ่มจอ</span>
-          <button id="btnQuickAddBranch" type="button" class="sidebar-mini-btn" title="เพิ่มหรือจัดการสาขา">
-            <svg class="ic ic-xs" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-            <span>จัดการสาขา</span>
-          </button>
-        </div>
-        <div id="branchPills" class="branch-pills"></div>
-      </div>
-
-      <!-- Sidebar Footer: Share CTA + Quick Tools -->
-      <div class="sidebar-footer">
-        <button id="btnOpenShare" type="button" class="btn btn-primary btn-block sidebar-share-btn">
-          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
-          <span>ลิงก์เปิดจอ / โหลด APK</span>
+      <nav class="nav-tabs mode-switch" role="tablist" aria-label="เมนูหลัก">
+        <button type="button" class="nav-tab mode-btn active" data-view="ads">
+          <span>จัดการโฆษณา</span>
+          <span id="badgeAdsCount" class="tab-badge">0</span>
         </button>
+        <button type="button" class="nav-tab mode-btn" data-view="screens">
+          <span>ทีวีทั้งหมด</span>
+          <span id="badgeScreensCount" class="tab-badge tab-badge-live">0</span>
+        </button>
+      </nav>
 
-        <div class="sidebar-tools-row">
-          <button id="btnOpenSettings" type="button" class="tool-pill-btn" title="ตั้งค่าระบบ">
-            <svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-            <span>ตั้งค่า</span>
+      <div class="topbar-actions">
+        <button id="btnOpenShare" type="button" class="btn btn-primary btn-sm">
+          <svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+          <span>ต่อทีวี</span>
+        </button>
+        <button id="btnOpenSettings" type="button" class="icon-btn" title="ตั้งค่า" aria-label="ตั้งค่า">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+        <button id="btnTopLogout" type="button" class="icon-btn icon-btn-danger" title="ออกจากระบบ" aria-label="ออกจากระบบ">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hidden compatibility hooks used by admin.js -->
+  <div class="hidden" aria-hidden="true">
+    <span id="workspaceContextTitle"></span>
+    <span id="studioClockTime"></span>
+    <span id="studioClockDate"></span>
+    <button id="kpiCardScreens" type="button"><span id="headerOnlineDot"></span><span id="kpiOnlineVal"></span></button>
+    <span id="npScopeTag"></span>
+    <span id="tvOnAirTag"></span>
+    <span id="npMiniClock"></span>
+    <span id="npMiniTicker"><span id="npMiniTickerText"></span></span>
+  </div>
+
+  <!-- ===================================================== -->
+  <!-- MAIN CENTERED PAGE                                    -->
+  <!-- ===================================================== -->
+  <main class="page">
+    <!-- ================================================= -->
+    <!-- VIEW 1: ADS (BRANCH OVERVIEW -> BRANCH DETAIL)    -->
+    <!-- ================================================= -->
+    <section id="view-ads" class="view active">
+      <!-- STEP A: LIVE BRANCH OVERVIEW WALL (Default Home!) -->
+      <div id="branchOverviewSection" class="overview-section">
+        <div class="section-head">
+          <div class="section-head-left">
+            <h2 class="section-title">เลือกสาขาที่ต้องการจัดการ</h2>
+            <p class="muted small">แสดงภาพที่กำลังฉายอยู่แบบเรียลไทม์ • กดที่สาขาเพื่อเข้าไปแก้ไข</p>
+          </div>
+          <div class="section-actions">
+            <div class="mode-toggle-box">
+              <span class="mode-toggle-label">ฉายแบบ:</span>
+              <div class="segment" role="group" aria-label="รูปแบบการฉายทุกสาขา">
+                <button id="btnOverviewAllOn" type="button" class="segment-btn">เหมือนกันทุกจอ</button>
+                <button id="btnOverviewAllOff" type="button" class="segment-btn active">แยกตามสาขา</button>
+              </div>
+            </div>
+            <button id="btnOverviewAddBranch" type="button" class="btn btn-primary btn-sm">
+              <svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              <span>เพิ่มสาขา</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="branchOverviewGrid" class="overview-grid"></div>
+      </div>
+
+      <!-- STEP B: SINGLE BRANCH EDIT / CONTROL PAGE -->
+      <div id="branchDetailSection" class="detail-section hidden">
+        <!-- Back to Overview + Quick Branch Switcher -->
+        <div class="back-bar">
+          <button id="btnBackToBranches" type="button" class="btn btn-outline btn-sm back-btn">
+            <svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+            <span>กลับหน้ารวมสาขา</span>
           </button>
-          <button id="btnTopLogout" type="button" class="tool-pill-btn tool-pill-danger" title="ออกจากระบบ" aria-label="ออกจากระบบ">
-            <svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-            <span>ออกจากระบบ</span>
-          </button>
+          <div class="branch-bar">
+            <div id="branchPills" class="branch-pills"></div>
+            <button id="btnQuickAddBranch" type="button" class="branch-add-btn">
+              <svg class="ic ic-xs" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              <span>เพิ่มสาขา</span>
+            </button>
+          </div>
+        </div>
+
+      <!-- 2. Calm Now-Playing Card (Simple TV Remote) -->
+      <div class="player-card">
+        <div class="player-preview" id="npThumb">
+          <svg class="ic-lg" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+        </div>
+
+        <div class="player-body">
+          <div class="player-meta-top">
+            <span id="npBadge" class="status-badge live"><span class="live-dot"></span>กำลังฉาย</span>
+            <span id="npSlidePos" class="player-pos tabular">1 / 1</span>
+            <span id="npOnlineText" class="player-online">ทีวีออนไลน์ 0 จอ</span>
+          </div>
+
+          <h2 id="npTitle" class="player-title">ยังไม่มีสื่อในรายการ</h2>
+
+          <div class="player-progress">
+            <div class="progress-track-dark">
+              <div id="npProgressBar" class="progress-fill-light"></div>
+            </div>
+            <span id="npTimeText" class="player-time tabular">0 / 0 วิ</span>
+          </div>
+
+          <div class="player-controls">
+            <button id="btnPrev" type="button" class="p-btn p-btn-icon" title="ก่อนหน้า" aria-label="ก่อนหน้า">
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/></svg>
+            </button>
+            <button id="btnPlayPause" type="button" class="p-btn p-btn-main">
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+              <span>หยุดพัก</span>
+            </button>
+            <button id="btnNext" type="button" class="p-btn p-btn-icon" title="ถัดไป" aria-label="ถัดไป">
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+            </button>
+            <button id="btnResync" type="button" class="p-btn" title="เริ่มเล่นพร้อมกันทุกจอ">
+              <svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+              <span>เริ่มพร้อมกัน</span>
+            </button>
+            <button id="btnQuickAudio" type="button" class="p-btn p-btn-audio" title="เปิด/ปิดเสียงบนทีวี">
+              <span id="quickAudioIcon" class="quick-pill-icon"></span>
+              <span id="quickAudioLabel">เสียง: ปิด</span>
+            </button>
+          </div>
         </div>
       </div>
-    </aside>
 
-    <!-- ===================================================== -->
-    <!-- RIGHT EXECUTIVE WORKSPACE                             -->
-    <!-- ===================================================== -->
-    <div class="workspace">
-      <!-- Sleek Top Status Bar with Synchronized Broadcast Clock -->
-      <header class="workspace-header">
-        <div class="ws-header-left">
-          <div class="ws-eyebrow">ADSCREEN</div>
-          <div id="workspaceContextTitle" class="ws-context-title">โฆษณาหลัก (ทุกสาขา)</div>
+      <!-- 3. Simple Mode Switch & Collapsible Ticker/Clock Row -->
+      <div class="options-row">
+        <div id="globalBroadcastBar" class="mode-toggle-box hidden">
+          <span class="mode-toggle-label">ฉายแบบ:</span>
+          <div class="segment" role="group" aria-label="รูปแบบการฉาย">
+            <button id="btnGlobalAllOn" type="button" class="segment-btn">เหมือนกันทุกจอ</button>
+            <button id="btnGlobalAllOff" type="button" class="segment-btn active">แยกตามสาขา</button>
+          </div>
+          <span id="globalBroadcastHint" class="hidden"></span>
         </div>
-        <div class="ws-header-right">
-          <div class="studio-clock-card" aria-label="เวลาปัจจุบัน">
-            <span class="studio-clock-dot" aria-hidden="true"></span>
-            <div class="studio-clock-text">
-              <span id="studioClockTime" class="studio-clock-time tabular">00:00:00</span>
-              <span id="studioClockDate" class="studio-clock-date"></span>
+
+        <details class="ticker-drawer">
+          <summary class="drawer-trigger">
+            <svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
+            <span>ข้อความวิ่ง &amp; นาฬิกา</span>
+          </summary>
+          <div class="drawer-content">
+            <button id="btnQuickClock" type="button" class="btn btn-outline btn-sm clock-toggle-btn">
+              <svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              <span id="quickClockLabel">นาฬิกา: ปิด</span>
+            </button>
+            <form id="quickTickerForm" class="ticker-form">
+              <label class="switch-row">
+                <input id="quickTickerEnabled" type="checkbox" />
+                <span class="switch-visual"></span>
+                <span>เปิด</span>
+              </label>
+              <input id="quickTickerText" type="text" maxlength="500" placeholder="พิมพ์ข้อความวิ่งด้านล่างทีวี..." />
+              <button id="btnSaveQuickTicker" type="submit" class="btn btn-primary btn-sm">บันทึก</button>
+            </form>
+          </div>
+        </details>
+      </div>
+
+      <!-- Notice shown on specific branches when Global Broadcast is active -->
+      <div id="globalOverrideBanner" class="override-banner hidden">
+        <span>ตอนนี้ทุกสาขากำลัง <strong>ฉายของสาขาหลักสกลนครเหมือนกันทุกจอ</strong></span>
+        <button id="btnExitGlobalOverride" type="button" class="btn btn-outline btn-sm">สลับกลับแยกสาขา</button>
+      </div>
+
+      <!-- 4. Playlist Media Grid -->
+      <div id="playlistDropArea" class="playlist-section">
+        <div class="section-head">
+          <div class="section-head-left">
+            <h2 id="playlistHeading" class="section-title">รายการสื่อ</h2>
+            <p id="playlistSubtitle" class="hidden"></p>
+            <div id="branchHeaderTools" class="branch-tools hidden">
+              <button id="btnRenameThisBranch" type="button" class="link-chip">เปลี่ยนชื่อ</button>
+              <button id="btnDeleteThisBranch" type="button" class="link-chip link-chip-danger">ลบสาขา</button>
             </div>
           </div>
-        </div>
-      </header>
 
-      <main class="workspace-main">
-        <!-- Executive 4-Card KPI Overview Strip -->
-        <section class="kpi-grid" aria-label="สรุปสถานะ">
-          <button id="kpiCardScreens" type="button" class="kpi-card kpi-clickable">
-            <div class="kpi-icon-box is-emerald">
-              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-            </div>
-            <div class="kpi-content">
-              <div class="kpi-label">หน้าจอออนไลน์</div>
-              <div id="kpiOnlineVal" class="kpi-val tabular">0/0 จอ</div>
-              <div id="kpiOnlineSub" class="kpi-sub">ยังไม่มีหน้าจอเชื่อมต่อ</div>
-            </div>
-            <span class="kpi-chevron" aria-hidden="true">→</span>
-          </button>
-
-          <div class="kpi-card">
-            <div class="kpi-icon-box is-accent">
+          <div class="section-actions">
+            <input id="quickFileInput" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" class="hidden" />
+            <button id="btnAddMedia" type="button" class="btn btn-primary">
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              <span id="btnAddMediaLabel">เพิ่มรูป / วิดีโอ</span>
+            </button>
+            <button id="btnOpenLive" type="button" class="hidden" aria-hidden="true"></button>
+            <button id="btnOpenSpecial" type="button" class="btn btn-outline">
               <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-            </div>
-            <div class="kpi-content">
-              <div class="kpi-label">การออกอากาศ</div>
-              <div id="kpiBroadcastVal" class="kpi-val">กำลังฉายสด</div>
-              <div id="kpiBroadcastSub" class="kpi-sub">เสียงปิด • ตัววิ่งปิด</div>
-            </div>
+              <span>YouTube / กล้อง / ป้าย</span>
+            </button>
           </div>
+        </div>
 
-          <div class="kpi-card">
-            <div class="kpi-icon-box is-indigo">
-              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
-            </div>
-            <div class="kpi-content">
-              <div class="kpi-label">คิวสื่อปัจจุบัน</div>
-              <div id="kpiQueueVal" class="kpi-val tabular">0 รายการ</div>
-              <div id="kpiQueueSub" class="kpi-sub tabular">รอบฉาย 0 วิ</div>
-            </div>
+        <div id="uploadBanner" class="upload-banner hidden">
+          <div class="upload-banner-top">
+            <span id="uploadBannerText">กำลังอัปโหลด...</span>
+            <span id="uploadBannerPct" class="tabular">0%</span>
           </div>
-
-          <button id="kpiCardBranches" type="button" class="kpi-card kpi-clickable">
-            <div class="kpi-icon-box is-graphite">
-              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l1.5-5h15L21 9"/><path d="M3 9a2 2 0 0 0 4 0 2 2 0 0 0 4 0 2 2 0 0 0 4 0 2 2 0 0 0 4 0"/><path d="M5 11v9h14v-9"/></svg>
-            </div>
-            <div class="kpi-content">
-              <div class="kpi-label">สาขาทั้งหมด</div>
-              <div id="kpiBranchVal" class="kpi-val tabular">1 กลุ่ม</div>
-              <div id="kpiBranchSub" class="kpi-sub">โฆษณาหลัก • เพิ่มสาขา</div>
-            </div>
-            <span class="kpi-chevron" aria-hidden="true">→</span>
-          </button>
-        </section>
-
-        <!-- ===================================================== -->
-        <!-- VIEW 1: ADS & MASTER BROADCAST STAGE                  -->
-        <!-- ===================================================== -->
-        <section id="view-ads" class="view active">
-          <!-- Master Broadcast Monitor Stage -->
-          <div class="stage-hero">
-            <div class="stage-hero-laser" aria-hidden="true"></div>
-            <div class="stage-hero-grid" aria-hidden="true"></div>
-            <div class="stage-hero-glow" aria-hidden="true"></div>
-
-            <div class="stage-main">
-              <!-- Large 16:9 Realistic Studio Monitor -->
-              <div class="tv-bezel-wrap">
-                <div class="tv-bezel">
-                  <div class="live-preview" id="npThumb">
-                    <svg class="ic-lg live-empty-svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-                  </div>
-                  <div id="tvOnAirTag" class="tv-onair-tag"><span class="onair-dot"></span>ON AIR</div>
-                  <div id="npMiniClock" class="tv-mini-clock hidden">00:00</div>
-                  <div id="npMiniTicker" class="tv-mini-ticker hidden">
-                    <span id="npMiniTickerText"></span>
-                  </div>
-                  <span class="tv-power-led" aria-hidden="true"></span>
-                </div>
-                <div class="tv-neck" aria-hidden="true"></div>
-                <div class="tv-stand" aria-hidden="true"></div>
-              </div>
-
-              <!-- Now Playing Info & Precision Transport Controls -->
-              <div class="stage-info">
-                <div class="live-top-row">
-                  <span id="npBadge" class="status-badge live"><span class="live-dot"></span>กำลังฉาย</span>
-                  <span id="npScopeTag" class="scope-tag hidden">โฆษณาหลัก</span>
-                  <span id="npSlidePos" class="stage-chip tabular">สไลด์ 0 / 0</span>
-                </div>
-
-                <h2 id="npTitle" class="stage-title">ยังไม่มีโฆษณาในคิว</h2>
-
-                <div class="stage-progress-wrap">
-                  <div class="stage-progress-track">
-                    <div id="npProgressBar" class="stage-progress-fill"></div>
-                  </div>
-                  <div class="stage-progress-meta">
-                    <span id="npOnlineText" class="stage-online-note">หน้าจอออนไลน์ 0 จอ</span>
-                    <span id="npTimeText" class="stage-time tabular">0 / 0 วิ</span>
-                  </div>
-                </div>
-
-                <div class="stage-controls" aria-label="ควบคุมการเล่น">
-                  <button id="btnPrev" type="button" class="stage-icon-btn" title="สไลด์ก่อนหน้า">
-                    <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/></svg>
-                  </button>
-                  <button id="btnPlayPause" type="button" class="btn btn-primary btn-play">
-                    <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
-                    <span>หยุดชั่วคราว</span>
-                  </button>
-                  <button id="btnNext" type="button" class="stage-icon-btn" title="สไลด์ถัดไป">
-                    <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
-                  </button>
-                  <button id="btnResync" type="button" class="stage-ghost-btn" title="ซิงค์ทุกจอให้ตรงกัน">
-                    <svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
-                    <span>ซิงค์ทุกจอ</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <!-- Integrated Broadcast Quick Console: Audio + Clock + Live Ticker -->
-            <div class="stage-dock">
-              <div class="dock-toggles">
-                <button id="btnQuickAudio" type="button" class="dock-pill" title="เปิด/ปิดเสียงวิดีโอ">
-                  <span id="quickAudioIcon" class="quick-pill-icon"></span>
-                  <span id="quickAudioLabel">เสียงวิดีโอ: ปิด</span>
-                </button>
-                <button id="btnQuickClock" type="button" class="dock-pill" title="แสดง/ซ่อนนาฬิกา">
-                  <svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                  <span id="quickClockLabel">นาฬิกา: ปิด</span>
-                </button>
-              </div>
-
-              <div class="dock-divider" aria-hidden="true"></div>
-
-              <form id="quickTickerForm" class="quick-ticker-form">
-                <label class="toggle-pill" title="เปิด/ปิดข้อความวิ่ง">
-                  <input id="quickTickerEnabled" type="checkbox" />
-                  <span class="toggle-track"></span>
-                  <span class="toggle-label">ข้อความวิ่ง</span>
-                </label>
-                <div class="quick-ticker-input-wrap">
-                  <svg class="ic quick-ticker-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
-                  <input id="quickTickerText" type="text" maxlength="500" placeholder="พิมพ์ข้อความวิ่งด้านล่างจอ..." />
-                </div>
-                <button id="btnSaveQuickTicker" type="submit" class="btn btn-primary btn-sm">
-                  <svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
-                  <span>บันทึกตัววิ่ง</span>
-                </button>
-              </form>
-            </div>
+          <div class="progress-track">
+            <div id="uploadBannerBar" class="progress-fill"></div>
           </div>
+        </div>
 
-          <!-- Showroom Playlist Grid Area -->
-          <div id="playlistDropArea" class="playlist-section">
-            <div class="section-header">
-              <div class="section-heading-block">
-                <div class="section-title-row">
-                  <h2 id="playlistHeading" class="section-accent-title">โฆษณาหลัก (ออกทุกสาขา)</h2>
-                  <div id="branchHeaderTools" class="branch-header-tools hidden">
-                    <button id="btnRenameThisBranch" type="button" class="btn btn-outline btn-sm">
-                      <svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
-                      <span>เปลี่ยนชื่อ</span>
-                    </button>
-                    <button id="btnDeleteThisBranch" type="button" class="btn btn-danger-soft btn-sm">
-                      <svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
-                      <span>ลบสาขา</span>
-                    </button>
-                  </div>
-                </div>
-                <p id="playlistSubtitle" class="muted small">อัปโหลดรูปหรือวิดีโอที่นี่เพื่อฉายออกทุกสาขาพร้อมกัน</p>
-              </div>
-              <div class="section-actions">
-                <input id="quickFileInput" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" class="hidden" />
-                <button id="btnAddMedia" type="button" class="btn btn-primary">
-                  <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                  <span id="btnAddMediaLabel">เพิ่มรูป / วิดีโอ</span>
-                </button>
-                <button id="btnOpenLive" type="button" class="btn btn-dark btn-live-action">
-                  <span class="btn-live-dot" aria-hidden="true"></span>
-                  <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>
-                  <span>ไลฟ์สด / CCTV</span>
-                </button>
-                <button id="btnOpenSpecial" type="button" class="btn btn-outline">
-                  <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-                  <span>ป้ายประกาศ / เว็บ</span>
-                </button>
-              </div>
-            </div>
+        <div id="playlistGrid" class="media-grid"></div>
+      </div>
+      </div>
+    </section>
 
-            <!-- Global Master Broadcast Switcher (shown ONLY when viewing Main Ads) -->
-            <div id="globalBroadcastBar" class="hybrid-mode-bar hidden">
-              <div class="hybrid-mode-info">
-                <span class="hybrid-mode-label">โหมดควบคุมทุกหน้าจอ</span>
-                <span id="globalBroadcastHint" class="muted small">แต่ละสาขาฉายตามคิวของตัวเอง</span>
-              </div>
-              <div class="hybrid-segment" role="group" aria-label="โหมดควบคุมทุกหน้าจอ">
-                <button id="btnGlobalAllOn" type="button" class="hybrid-btn">ออกทุกจอพร้อมกัน</button>
-                <button id="btnGlobalAllOff" type="button" class="hybrid-btn active">แยกตามสาขา</button>
-              </div>
-            </div>
+    <!-- ================================================= -->
+    <!-- VIEW 2: CONNECTED TVS                             -->
+    <!-- ================================================= -->
+    <section id="view-screens" class="view">
+      <div class="screens-head">
+        <div>
+          <h2 class="section-title">ทีวีทั้งหมด <span id="screensHeroOnlineVal" class="online-count-pill tabular">0/0 จอ</span></h2>
+          <p id="screensSummary" class="muted">เลือกสาขาให้ทีวีแต่ละเครื่อง หรือตั้งชื่อทีวีเพื่อให้จำง่าย</p>
+        </div>
+        <div class="section-actions">
+          <button id="btnReloadAll" type="button" class="btn btn-outline">รีเฟรชทุกจอ</button>
+          <button id="btnShareFromScreens" type="button" class="btn btn-primary">+ ต่อทีวีเพิ่ม</button>
+        </div>
+      </div>
 
-            <!-- Notice shown on specific branches when Global Master Broadcast is overriding all TVs -->
-            <div id="globalOverrideBanner" class="global-override-banner hidden">
-              <div class="global-override-text">
-                <span class="live-dot"></span>
-                <span>กำลังเปิดโหมด <strong>ฉายโฆษณาหลักออกทุกจอพร้อมกัน</strong></span>
-              </div>
-              <button id="btnExitGlobalOverride" type="button" class="btn btn-outline btn-sm">กลับไปแยกตามสาขา</button>
-            </div>
-
-            <!-- Upload Progress Banner -->
-            <div id="uploadBanner" class="upload-banner hidden">
-              <div class="upload-banner-top">
-                <span id="uploadBannerText">กำลังอัปโหลด...</span>
-                <span id="uploadBannerPct" class="tabular">0%</span>
-              </div>
-              <div class="progress-track">
-                <div id="uploadBannerBar" class="progress-fill"></div>
-              </div>
-            </div>
-
-            <!-- Gallery-Grade Media Grid -->
-            <div id="playlistGrid" class="media-grid"></div>
-          </div>
-        </section>
-
-        <!-- ===================================================== -->
-        <!-- VIEW 2: CONNECTED SCREENS (HARDWARE SHOWCASE)         -->
-        <!-- ===================================================== -->
-        <section id="view-screens" class="view">
-          <div class="screens-hero">
-            <div class="stage-hero-laser" aria-hidden="true"></div>
-            <div class="stage-hero-grid" aria-hidden="true"></div>
-            <div class="screens-hero-info">
-              <div class="screens-hero-badge">
-                <span class="live-dot"></span>
-                <span>สถานะหน้าจอ</span>
-                <strong id="screensHeroOnlineVal" class="tabular">0/0 จอ</strong>
-              </div>
-              <h2>หน้าจอทีวีที่เชื่อมต่อทั้งหมด</h2>
-              <p id="screensSummary">ออนไลน์ 0 จาก 0 จอ • ย้ายสาขาหรือตั้งชื่อแต่ละจอได้ทันที</p>
-            </div>
-            <div class="section-actions">
-              <button id="btnPurgeOffline" type="button" class="stage-ghost-btn hidden">
-                <svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
-                <span>ล้างจอออฟไลน์</span>
-              </button>
-              <button id="btnReloadAll" type="button" class="stage-ghost-btn">
-                <svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
-                <span>รีเฟรชทุกจอ</span>
-              </button>
-              <button id="btnShareFromScreens" type="button" class="btn btn-primary">
-                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
-                <span>ลิงก์เชื่อมจอ / APK</span>
-              </button>
-            </div>
-          </div>
-
-          <div id="screensList" class="screens-grid"></div>
-        </section>
-      </main>
-    </div>
-  </div>
+      <div id="screensList" class="screens-grid"></div>
+    </section>
+  </main>
 
   <!-- ===================================================== -->
   <!-- MODAL 1: SHARE SCREEN LINK (TV / iPad / PC)           -->
@@ -387,7 +275,7 @@
       <div class="modal-head">
         <div class="modal-head-title">
           <span class="modal-accent-bar"></span>
-          <h3>เชื่อมหน้าจอ / APK</h3>
+          <h3>ต่อทีวีเพิ่ม / โหลดแอป</h3>
         </div>
         <button type="button" class="close-btn" data-close="shareModal" aria-label="ปิด">
           <svg class="ic" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
@@ -430,7 +318,7 @@
       <div class="modal-head">
         <div class="modal-head-title">
           <span class="modal-accent-bar"></span>
-          <h3 id="specialModalTitle">เพิ่มประกาศ / ไลฟ์ / เว็บ</h3>
+          <h3 id="specialModalTitle">เพิ่มป้ายข้อความ / YouTube / เว็บ</h3>
         </div>
         <button type="button" class="close-btn" data-close="specialModal" aria-label="ปิด">
           <svg class="ic" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
@@ -438,8 +326,8 @@
       </div>
       <div class="modal-body settings-scroll">
         <div class="pill-tabs pill-tabs-3">
-          <button type="button" class="pill-tab active" data-sp="announcement">ป้ายประกาศ</button>
-          <button type="button" class="pill-tab" data-sp="livestream">ไลฟ์ / CCTV</button>
+          <button type="button" class="pill-tab active" data-sp="announcement">ป้ายข้อความ</button>
+          <button type="button" class="pill-tab" data-sp="livestream">YouTube / กล้อง</button>
           <button type="button" class="pill-tab" data-sp="webpage">หน้าเว็บ</button>
         </div>
 
@@ -470,7 +358,7 @@
             </div>
             <div class="field field-narrow">
               <label for="annDuration">เวลาฉาย (วิ)</label>
-              <input id="annDuration" type="number" min="3" max="3600" value="12" required />
+              <input id="annDuration" type="number" min="3" max="86400" value="12" required />
             </div>
           </div>
           <button type="submit" class="btn btn-primary btn-block">เพิ่มป้ายข้อความ</button>
@@ -499,11 +387,14 @@
             <label for="liveDuration">เวลาที่แสดงต่อรอบ (วินาที)</label>
             <div class="duration-presets-row">
               <input id="liveDuration" type="number" min="5" max="86400" value="60" required />
-              <button type="button" class="preset-chip" data-live-dur="30">30 วิ</button>
               <button type="button" class="preset-chip" data-live-dur="60">1 นาที</button>
               <button type="button" class="preset-chip" data-live-dur="300">5 นาที</button>
               <button type="button" class="preset-chip" data-live-dur="1800">30 นาที</button>
               <button type="button" class="preset-chip" data-live-dur="3600">1 ชม.</button>
+              <button type="button" class="preset-chip" data-live-dur="10800">3 ชม.</button>
+              <button type="button" class="preset-chip" data-live-dur="21600">6 ชม.</button>
+              <button type="button" class="preset-chip" data-live-dur="43200">12 ชม.</button>
+              <button type="button" class="preset-chip" data-live-dur="86400">24 ชม.</button>
             </div>
           </div>
           <button id="btnSubmitLive" type="submit" class="btn btn-primary btn-block">เพิ่มไลฟ์สด / กล้องเข้าคิว</button>
@@ -525,7 +416,7 @@
           </div>
           <div class="field field-narrow">
             <label for="webDuration">เวลาฉาย (วินาที)</label>
-            <input id="webDuration" type="number" min="5" max="3600" value="20" required />
+            <input id="webDuration" type="number" min="5" max="86400" value="20" required />
           </div>
           <button type="submit" class="btn btn-primary btn-block">เพิ่มหน้าเว็บเข้าคิว</button>
         </form>
@@ -565,8 +456,18 @@
           </label>
         </div>
         <div class="field">
-          <label for="editItemDuration">เวลาที่แสดงบนหน้าจอ (วินาที)</label>
-          <input id="editItemDuration" type="number" min="2" max="86400" required />
+          <label for="editItemDuration">เวลาที่แสดงบนหน้าจอ (วินาที — สูงสุด 24 ชม.)</label>
+          <div class="duration-presets-row">
+            <input id="editItemDuration" type="number" min="2" max="86400" required />
+            <button type="button" class="preset-chip" data-edit-dur="15">15 วิ</button>
+            <button type="button" class="preset-chip" data-edit-dur="60">1 นาที</button>
+            <button type="button" class="preset-chip" data-edit-dur="600">10 นาที</button>
+            <button type="button" class="preset-chip" data-edit-dur="3600">1 ชม.</button>
+            <button type="button" class="preset-chip" data-edit-dur="10800">3 ชม.</button>
+            <button type="button" class="preset-chip" data-edit-dur="21600">6 ชม.</button>
+            <button type="button" class="preset-chip" data-edit-dur="43200">12 ชม.</button>
+            <button type="button" class="preset-chip" data-edit-dur="86400">24 ชม.</button>
+          </div>
         </div>
         <label class="switch-row" style="margin-bottom: 18px;">
           <input id="editItemEnabled" type="checkbox" />
@@ -786,6 +687,6 @@
 
   <div id="toastContainer" class="toast-container"></div>
 
-  <script src="/admin.js?v=32"></script>
+  <script src="/admin.js?v=39"></script>
 </body>
 </html>

@@ -627,7 +627,7 @@ app.post('/api/admin/groups/:groupId/items/upload', adminGuard, upload.single('f
 
   const parsedDuration = Number(req.body?.durationSec);
   const durationSec = Number.isFinite(parsedDuration) && parsedDuration >= 2
-    ? Math.min(3600, Math.round(parsedDuration))
+    ? Math.min(86400, Math.round(parsedDuration))
     : isVideo
       ? 30
       : 10;
@@ -664,7 +664,7 @@ app.post('/api/admin/groups/:groupId/items/special', adminGuard, async (req, res
 
   const b = req.body || {};
   const type = b.type === 'webpage' ? 'webpage' : b.type === 'livestream' ? 'livestream' : 'announcement';
-  const maxDur = type === 'livestream' ? 86400 : 3600;
+  const maxDur = 86400;
   const defaultDur = type === 'livestream' ? 60 : 12;
   const durationSec = Math.max(3, Math.min(maxDur, Math.round(Number(b.durationSec) || defaultDur)));
   const now = Date.now();
@@ -810,7 +810,7 @@ app.put('/api/admin/groups/:groupId/items/:itemId', adminGuard, async (req, res)
   }
   if (b.durationSec !== undefined) {
     const d = Number(b.durationSec);
-    const maxDur = item.type === 'livestream' ? 86400 : 3600;
+    const maxDur = 86400;
     if (Number.isFinite(d) && d >= 2) {
       item.durationSec = Math.min(maxDur, Math.round(d));
     }

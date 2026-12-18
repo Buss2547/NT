@@ -15,9 +15,9 @@ function detectDeviceType(ua = '') {
 
 const AUTO_SLOT_NAME_RE = /^หน้าจอ #\d+$/;
 const DEFAULT_GEN_NAME_RE = /^(iPad|iPhone|Android|Windows PC|Mac|Linux|Browser) \([A-Z0-9-]{4,8}\)$/;
-const GHOST_SLOT_TTL_MS = 10 * 60 * 1000;        // 10 mins offline for auto-slot ("หน้าจอ #2")
-const GHOST_UNNAMED_TTL_MS = 2 * 60 * 60 * 1000; // 2 hours offline for default unnamed screens
-const GHOST_NAMED_TTL_MS = 14 * 24 * 60 * 60 * 1000; // 14 days offline for custom-named real TVs
+const GHOST_SLOT_TTL_MS = 60 * 1000;                  // 1 min offline for auto-slot ("หน้าจอ #2")
+const GHOST_UNNAMED_TTL_MS = 60 * 1000;               // 1 min offline for unnamed preview/default screens
+const GHOST_NAMED_TTL_MS = 14 * 24 * 60 * 60 * 1000;  // 14 days offline for custom-named real TVs
 
 function isAutoDefaultName(name = '') {
   const s = String(name || '').trim();
@@ -43,10 +43,10 @@ class SyncEngine {
     this._heartbeatTimer = setInterval(() => this._heartbeat(), 20000);
     this._heartbeatTimer.unref();
 
-    this._pruneTimer = setInterval(() => this.pruneGhostScreens(), 10 * 60 * 1000);
+    this._pruneTimer = setInterval(() => this.pruneGhostScreens(), 30 * 1000);
     this._pruneTimer.unref();
     // Run an initial ghost-screen cleanup shortly after startup
-    const bootPrune = setTimeout(() => this.pruneGhostScreens(), 5000);
+    const bootPrune = setTimeout(() => this.pruneGhostScreens(), 3000);
     bootPrune.unref();
   }
 
